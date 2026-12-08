@@ -7,7 +7,7 @@ const TOAST_ICONS = {
   info: 'info',
 };
 
-export default function ToastContainer({ toasts, onDismiss }) {
+export default function ToastContainer({ toasts, onDismiss, onPause, onResume }) {
   if (!toasts.length) return null;
 
   return (
@@ -19,6 +19,12 @@ export default function ToastContainer({ toasts, onDismiss }) {
             key={toast.id}
             className={`toast toast--${type}`}
             role={type === 'error' ? 'alert' : 'status'}
+            onMouseEnter={() => onPause?.(toast.id)}
+            onMouseLeave={() => onResume?.(toast.id)}
+            onFocusCapture={() => onPause?.(toast.id)}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) onResume?.(toast.id);
+            }}
           >
             <span className={`toast-icon toast-icon--${type}`} aria-hidden="true">
               <Icon name={TOAST_ICONS[type] ?? 'info'} size={18} />

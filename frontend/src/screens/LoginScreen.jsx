@@ -81,83 +81,104 @@ export default function LoginScreen({ onLogin, notice }) {
 
   return (
     <main className="login-page">
-      <div className="login-shell">
-        <div className="brand-lockup login-brand-lockup">
-          <span className="brand-mark" aria-hidden="true">KF</span>
-          <span className="brand-name">KantinFlow <em>SIM</em></span>
+      <div className="login-stack">
+        <div className="login-shell">
+          <aside className="login-aside" aria-label="Tentang KantinFlow SIM">
+            <div className="brand-lockup">
+              <span className="brand-mark" aria-hidden="true">KF</span>
+              <span className="brand-name">KantinFlow <em>SIM</em></span>
+            </div>
+
+            <div className="login-aside-copy">
+              <p className="login-aside-title">Operasional stok kantin, tanpa catatan tercecer.</p>
+              <p>
+                Catat penerimaan, pakai batch terdekat, dan buang sisa kedaluwarsa
+                dari satu alur kerja.
+              </p>
+              <ol className="login-steps">
+                <li>Catat stok masuk</li>
+                <li>Pakai batch FEFO terdekat</li>
+                <li>Buang sisa yang kedaluwarsa</li>
+              </ol>
+            </div>
+
+            <p className="login-aside-foot">Waktu operasional: WITA (Asia/Makassar)</p>
+          </aside>
+
+          <section className="login-card" aria-labelledby="login-title">
+            <h1 id="login-title" tabIndex={-1}>Masuk ke KantinFlow</h1>
+            <p className="lede">Gunakan akun admin atau petugas yang diberikan pengelola kantin.</p>
+
+            {notice && (
+              <div className="notice notice--info" role="status">
+                {notice}
+              </div>
+            )}
+            {alertMessage && (
+              <div className="form-alert" role="alert">
+                {alertMessage}
+              </div>
+            )}
+
+            <form ref={formRef} className="login-form" onSubmit={handleSubmit} noValidate>
+              <div className="field">
+                <label htmlFor="email">Email<span className="req" aria-hidden="true">*</span></label>
+                <input
+                  id="email"
+                  name="email"
+                  type="email"
+                  autoComplete="username"
+                  value={email}
+                  onChange={(event) => {
+                    setEmail(event.target.value);
+                    clearFieldError('email');
+                  }}
+                  placeholder="nama@kantinflow.local"
+                  aria-required="true"
+                  aria-invalid={Boolean(fieldErrors.email)}
+                  aria-describedby={fieldErrors.email ? 'email-error' : undefined}
+                />
+                {fieldErrors.email && (
+                  <p className="field-error" id="email-error">{fieldErrors.email}</p>
+                )}
+              </div>
+
+              <div className="field">
+                <label htmlFor="password">Password<span className="req" aria-hidden="true">*</span></label>
+                <input
+                  id="password"
+                  name="password"
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    clearFieldError('password');
+                  }}
+                  placeholder="Masukkan password"
+                  aria-required="true"
+                  aria-invalid={Boolean(fieldErrors.password)}
+                  aria-describedby={fieldErrors.password ? 'password-error' : undefined}
+                />
+                {fieldErrors.password && (
+                  <p className="field-error" id="password-error">{fieldErrors.password}</p>
+                )}
+              </div>
+
+              <button className="btn-primary" type="submit" disabled={submitting || cooldownSeconds > 0}>
+                {submitting && <span className="spinner" aria-hidden="true" />}
+                {submitting ? 'Memeriksa…' : 'Masuk'}
+              </button>
+            </form>
+
+            {import.meta.env.DEV && (
+              <p className="dev-hint">
+                Akun demo: <strong>{import.meta.env.VITE_DEMO_EMAIL || 'petugas@kantinflow.local'}</strong>.
+                Password ada di <code>backend/.env</code>.
+              </p>
+            )}
+          </section>
         </div>
-
-        <section className="login-card" aria-labelledby="login-title">
-          <h1 id="login-title" tabIndex={-1}>Masuk ke KantinFlow</h1>
-          <p className="lede">Gunakan akun admin atau petugas untuk mengelola stok kantin.</p>
-
-          {notice && (
-            <div className="notice notice--info" role="status">
-              {notice}
-            </div>
-          )}
-          {alertMessage && (
-            <div className="form-alert" role="alert">
-              {alertMessage}
-            </div>
-          )}
-
-          <form ref={formRef} className="login-form" onSubmit={handleSubmit} noValidate>
-            <div className="field">
-              <label htmlFor="email">Email</label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="username"
-                value={email}
-                onChange={(event) => {
-                  setEmail(event.target.value);
-                  clearFieldError('email');
-                }}
-                placeholder="nama@kantinflow.local"
-                aria-invalid={Boolean(fieldErrors.email)}
-                aria-describedby={fieldErrors.email ? 'email-error' : undefined}
-              />
-              {fieldErrors.email && (
-                <p className="field-error" id="email-error">{fieldErrors.email}</p>
-              )}
-            </div>
-
-            <div className="field">
-              <label htmlFor="password">Password</label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(event) => {
-                  setPassword(event.target.value);
-                  clearFieldError('password');
-                }}
-                placeholder="Masukkan password"
-                aria-invalid={Boolean(fieldErrors.password)}
-                aria-describedby={fieldErrors.password ? 'password-error' : undefined}
-              />
-              {fieldErrors.password && (
-                <p className="field-error" id="password-error">{fieldErrors.password}</p>
-              )}
-            </div>
-
-            <button className="btn-primary" type="submit" disabled={submitting || cooldownSeconds > 0}>
-              {submitting && <span className="spinner" aria-hidden="true" />}
-              {submitting ? 'Memeriksa…' : 'Masuk'}
-            </button>
-          </form>
-
-          {import.meta.env.DEV && (
-            <p className="dev-hint">
-              Akun demo: <strong>{import.meta.env.VITE_DEMO_EMAIL || 'petugas@kantinflow.local'}</strong>.
-              Password ada di <code>backend/.env</code>.
-            </p>
-          )}
-        </section>
 
         <p className="login-foot">KantinFlow SIM · Pengelolaan stok &amp; kedaluwarsa kantin</p>
       </div>

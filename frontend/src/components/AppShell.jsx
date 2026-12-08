@@ -3,16 +3,27 @@ import { getRoleLabel } from '../format.js';
 import { NAV_GROUPS } from '../navigation.js';
 import Icon from './Icon.jsx';
 
+const DRAWER_FOCUSABLE = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(',');
+
 export default function AppShell({ session, currentPath, onNavigate, onLogout, children }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [isCompact, setIsCompact] = useState(
     () => window.matchMedia('(max-width: 1023px)').matches,
   );
+  const sidebarRef = useRef(null);
   const topbarMenuRef = useRef(null);
   const bottomMenuRef = useRef(null);
   const sidebarCloseRef = useRef(null);
   const drawerTriggerRef = useRef(null);
   const drawerOpenRef = useRef(false);
+  const restoreFocusRef = useRef(false);
   const isAdmin = session.user.role === 'admin';
   const roleLabel = getRoleLabel(session.user.role);
   const initials = (session.user.name ?? roleLabel)
@@ -36,9 +47,7 @@ export default function AppShell({ session, currentPath, onNavigate, onLogout, c
     { path: '/dashboard', label: 'Beranda', icon: 'dashboard' },
     { path: '/items', label: 'Barang', icon: 'items' },
     { path: '/receipts', label: 'Masuk', icon: 'receipts' },
-    isAdmin
-      ? { path: '/users', label: 'Petugas', icon: 'users' }
-      : { path: '/usages', label: 'FEFO', icon: 'usages' },
+    { path: '/usages', label: 'FEFO', icon: 'usages' },
   ];
 
   useEffect(() => {
@@ -47,34 +56,59 @@ export default function AppShell({ session, currentPath, onNavigate, onLogout, c
 
   useEffect(() => {
     const query = window.matchMedia('(max-width: 1023px)');
-    const onChange = (event) => {
-      setIsCompact(event.matches);
-      if (event.matches) return;
+    const applyBreakpoint = () => {
+      const compact = query.matches;
+      setIsCompact(compact);
+      if (compact) return;
       const wasOpen = drawerOpenRef.current;
       setDrawerOpen(false);
       if (wasOpen) {
         // At desktop width both the close button and the menu toggle are
-        // display:none. Move focus to the visible main landmark instead of
-        // leaving it stranded on a hidden element.
+        // display:none. Move focus to the visible main landmark after the
+        // drawer commit removes inertness from the page.
+        restoreFocusRef.current = false;
         drawerTriggerRef.current = null;
-        document.getElementById('main-content')?.focus({ preventScroll: true });
+        window.setTimeout(() => {
+          document.getElementById('main-content')?.focus({ preventScroll: true });
+        }, 0);
       }
     };
-    query.addEventListener('change', onChange);
-    return () => query.removeEventListener('change', onChange);
+    query.addEventListener('change', applyBreakpoint);
+    window.addEventListener('resize', applyBreakpoint);
+    return () => {
+      query.removeEventListener('change', applyBreakpoint);
+      window.removeEventListener('resize', applyBreakpoint);
+    };
   }, []);
 
-  const closeDrawer = useCallback(() => {
+  useEffect(() => {
+    if (!drawerOpen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [drawerOpen]);
+
+  const closeDrawer = useCallback((options = {}) => {
+    const restoreFocus = options?.restoreFocus !== false;
+    restoreFocusRef.current = restoreFocus;
     setDrawerOpen(false);
-    const trigger = drawerTriggerRef.current;
-    if (trigger?.isConnected) trigger.focus({ preventScroll: true });
-    else topbarMenuRef.current?.focus({ preventScroll: true });
   }, []);
 
   const openDrawer = useCallback((source) => {
+    restoreFocusRef.current = false;
     drawerTriggerRef.current = source === 'bottom' ? bottomMenuRef.current : topbarMenuRef.current;
     setDrawerOpen(true);
   }, []);
+
+  useEffect(() => {
+    if (drawerOpen || !restoreFocusRef.current) return;
+    restoreFocusRef.current = false;
+    const trigger = drawerTriggerRef.current;
+    if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+    else topbarMenuRef.current?.focus({ preventScroll: true });
+  }, [drawerOpen]);
 
   useEffect(() => {
     if (!drawerOpen || !isCompact) return;
@@ -82,16 +116,43 @@ export default function AppShell({ session, currentPath, onNavigate, onLogout, c
   }, [drawerOpen, isCompact]);
 
   useEffect(() => {
-    if (!drawerOpen) return undefined;
+    if (!drawerOpen || !isCompact) return undefined;
     function onKeyDown(event) {
-      if (event.key === 'Escape') closeDrawer();
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeDrawer();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+
+      const sidebar = sidebarRef.current;
+      if (!sidebar) return;
+      const focusables = Array.from(sidebar.querySelectorAll(DRAWER_FOCUSABLE)).filter(
+        (element) => element.getClientRects().length > 0,
+      );
+      if (focusables.length === 0) {
+        event.preventDefault();
+        sidebar.focus({ preventScroll: true });
+        return;
+      }
+
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !sidebar.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !sidebar.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [drawerOpen, closeDrawer]);
+  }, [drawerOpen, isCompact, closeDrawer]);
 
   function handleSelect(path) {
-    closeDrawer();
+    closeDrawer({ restoreFocus: false });
     onNavigate(path);
   }
 
@@ -108,11 +169,13 @@ export default function AppShell({ session, currentPath, onNavigate, onLogout, c
       )}
 
       <aside
+        ref={sidebarRef}
         id="main-navigation"
         className={`shell-sidebar${drawerOpen ? ' shell-sidebar--open' : ''}`}
         aria-label="Navigasi utama"
         aria-hidden={isCompact && !drawerOpen ? true : undefined}
         inert={isCompact && !drawerOpen ? true : undefined}
+        tabIndex={-1}
       >
         <div className="sidebar-top">
           <div className="brand-lockup">
@@ -176,7 +239,10 @@ export default function AppShell({ session, currentPath, onNavigate, onLogout, c
         </div>
       </aside>
 
-      <div className="shell-body">
+      <div
+        className="shell-body"
+        inert={isCompact && drawerOpen ? true : undefined}
+      >
         <header className="shell-topbar">
           <button
             ref={topbarMenuRef}
@@ -213,7 +279,11 @@ export default function AppShell({ session, currentPath, onNavigate, onLogout, c
         </footer>
       </div>
 
-      <nav className="mobile-bottom-nav" aria-label="Navigasi cepat mobile">
+      <nav
+        className="mobile-bottom-nav"
+        aria-label="Navigasi cepat mobile"
+        inert={isCompact && drawerOpen ? true : undefined}
+      >
         {mobileTabs.map((tab) => {
           const active = currentPath === tab.path;
           return (

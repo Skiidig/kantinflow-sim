@@ -46,15 +46,13 @@ function readSession() {
 function ForbiddenScreen({ onBack }) {
   return (
     <div className="page-container">
-      <section className="card panel-card">
-        <div className="empty-state">
-          <span className="badge badge--danger">403 · Akses Terbatas</span>
-          <h1 className="empty-state-title">Halaman ini hanya tersedia untuk peran Admin.</h1>
-          <p>Akun petugas hanya dapat mengakses menu operasional stok dan pemantauan.</p>
-          <button type="button" className="btn-primary" onClick={onBack}>
-            Kembali ke Dashboard
-          </button>
-        </div>
+      <section className="forbidden-state" aria-labelledby="forbidden-title">
+        <span className="badge badge--danger">403 · Akses terbatas</span>
+        <h1 id="forbidden-title">Halaman ini hanya tersedia untuk peran Admin.</h1>
+        <p>Akun petugas hanya dapat mengakses menu operasional stok dan pemantauan.</p>
+        <button type="button" className="btn-primary" onClick={onBack}>
+          Kembali ke dashboard
+        </button>
       </section>
     </div>
   );
@@ -72,20 +70,50 @@ export default function App() {
   const [toasts, setToasts] = useState([]);
   const [routeNotice, setRouteNotice] = useState('');
   const toastSeqRef = useRef(0);
+  const toastTimersRef = useRef(new Map());
   const previousViewRef = useRef(null);
   const sessionTokenRef = useRef(session?.token ?? null);
   const loggingOutRef = useRef(false);
 
   const dismissToast = useCallback((id) => {
+    const timer = toastTimersRef.current.get(id);
+    if (timer) clearTimeout(timer);
+    toastTimersRef.current.delete(id);
     setToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const scheduleToastDismiss = useCallback((id) => {
+    const existing = toastTimersRef.current.get(id);
+    if (existing) clearTimeout(existing);
+    const timer = setTimeout(() => {
+      toastTimersRef.current.delete(id);
+      setToasts((prev) => prev.filter((item) => item.id !== id));
+    }, 4500);
+    toastTimersRef.current.set(id, timer);
   }, []);
 
   const pushToast = useCallback(({ type = 'info', title = '', message }) => {
     const id = ++toastSeqRef.current;
     setToasts((prev) => [...prev.slice(-3), { id, type, title, message }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((item) => item.id !== id));
-    }, 4500);
+    scheduleToastDismiss(id);
+  }, [scheduleToastDismiss]);
+
+  const pauseToast = useCallback((id) => {
+    const timer = toastTimersRef.current.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      toastTimersRef.current.delete(id);
+    }
+  }, []);
+
+  const resumeToast = useCallback((id) => {
+    if (toastTimersRef.current.has(id)) return;
+    scheduleToastDismiss(id);
+  }, [scheduleToastDismiss]);
+
+  useEffect(() => () => {
+    for (const timer of toastTimersRef.current.values()) clearTimeout(timer);
+    toastTimersRef.current.clear();
   }, []);
 
   const navigate = useCallback((nextPath) => {
@@ -270,7 +298,12 @@ export default function App() {
           {screen}
         </AppShell>
       )}
-      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      <ToastContainer
+        toasts={toasts}
+        onDismiss={dismissToast}
+        onPause={pauseToast}
+        onResume={resumeToast}
+      />
     </>
   );
 }
