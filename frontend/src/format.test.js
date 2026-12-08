@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   OPERATIONAL_TIMEZONE,
   addDaysToCalendarDate,
+  buildBatchCodePreview,
   formatDateId,
   formatDateTimeId,
   formatRupiah,
@@ -92,4 +93,23 @@ test('role and batch status helpers map labels accurately', () => {
     label: 'Mendekati H-3',
     tone: 'warning',
   });
+});
+
+test('buildBatchCodePreview mirrors the server format using WITA and sanitised names', () => {
+  // 2026-12-08T06:35:00.000Z is 2026-12-08 14:35 WITA
+  assert.equal(
+    buildBatchCodePreview('Kopi Arabika', new Date('2026-12-08T06:35:00.000Z')),
+    'KOPI_ARABIKA-20261208-1435',
+  );
+  // 2026-12-07T16:00:00.000Z is 2026-12-08 00:00 WITA (midnight writes 00, not 24)
+  assert.equal(
+    buildBatchCodePreview('Susu', new Date('2026-12-07T16:00:00.000Z')),
+    'SUSU-20261208-0000',
+  );
+  assert.equal(
+    buildBatchCodePreview('  Susu   Kotak Full Cream  ', new Date('2026-12-08T06:35:00.000Z')),
+    'SUSU_KOTAK_FULL_CREA-20261208-1435',
+  );
+  assert.equal(buildBatchCodePreview('!!!', new Date('2026-12-08T06:35:00.000Z')), 'BARANG-20261208-1435');
+  assert.equal(buildBatchCodePreview('', new Date('2026-12-08T06:35:00.000Z')), 'BARANG-20261208-1435');
 });

@@ -118,6 +118,13 @@ test('End-to-end SRS flow (FR-001 s.d. FR-007) exclusively via HTTP Supertest', 
 
   // 3. FR-005: Petugas terima batch A (5 kotak, H+2) dan batch B (7 kotak, H+10); jumlah 0 ditolak
   const today = toLocalDateString();
+  // Kode batch kini dibuat server (NAMA_BARANG-YYYYMMDD-HHMM), jadi dibaca dari database.
+  const readBatchCode = async (batchId) => {
+    const stored = await db.collection('batches').findOne({ _id: new ObjectId(batchId) });
+    assert.ok(stored, `Batch ${batchId} harus tersimpan di database`);
+    return stored.batchCode;
+  };
+  const baseOf = (code) => /^(.*-\d{8}-\d{4})(?:-\d+)?$/u.exec(code)?.[1];
   const receiptA = await api
     .post('/api/v1/stock/receipts')
     .set('Authorization', `Bearer ${staffToken}`)
@@ -132,6 +139,9 @@ test('End-to-end SRS flow (FR-001 s.d. FR-007) exclusively via HTTP Supertest', 
     });
   assert.equal(receiptA.status, 201);
   assert.equal(receiptA.body.data.stockBalance, '5');
+  const batchCodeA = await readBatchCode(receiptA.body.data.batchId);
+  assert.notEqual(batchCodeA, 'BATCH-A', 'Kode batch dari klien harus diabaikan');
+  assert.ok(baseOf(batchCodeA), `Kode batch A tidak sesuai format: ${batchCodeA}`);
 
   const receiptZero = await api
     .post('/api/v1/stock/receipts')
@@ -161,14 +171,21 @@ test('End-to-end SRS flow (FR-001 s.d. FR-007) exclusively via HTTP Supertest', 
     });
   assert.equal(receiptB.status, 201);
   assert.equal(receiptB.body.data.stockBalance, '12');
+  const batchCodeB = await readBatchCode(receiptB.body.data.batchId);
+  assert.notEqual(batchCodeB, 'BATCH-B', 'Kode batch dari klien harus diabaikan');
+  assert.ok(baseOf(batchCodeB), `Kode batch B tidak sesuai format: ${batchCodeB}`);
+  // Bila menitnya sama dengan batch A, kode B wajib memakai suffix anti-duplikat -1.
+  if (baseOf(batchCodeB) === baseOf(batchCodeA)) {
+    assert.equal(batchCodeB, `${baseOf(batchCodeA)}-1`);
+  }
 
-  // 4. FR-004: Dashboard mendeteksi BATCH-A sebagai H-3
+  // 4. FR-004: Dashboard mendeteksi batch A sebagai H-3
   const dashboard = await api.get('/api/v1/dashboard').set('Authorization', `Bearer ${staffToken}`);
   assert.equal(dashboard.status, 200);
   assert.equal(dashboard.body.data.summary.expiringSoonCount, 1);
-  assert.equal(dashboard.body.data.expiringSoonBatches[0].batchCode, 'BATCH-A');
+  assert.equal(dashboard.body.data.expiringSoonBatches[0].batchCode, batchCodeA);
 
-  // 5. FR-006: Pemakaian FEFO 8 kotak -> 5 dari BATCH-A, 3 dari BATCH-B (sisa 4)
+  // 5. FR-006: Pemakaian FEFO 8 kotak -> 5 dari batch A, 3 dari batch B (sisa 4)
   const usage = await api
     .post('/api/v1/stock/usages')
     .set('Authorization', `Bearer ${staffToken}`)
@@ -178,8 +195,8 @@ test('End-to-end SRS flow (FR-001 s.d. FR-007) exclusively via HTTP Supertest', 
   assert.deepEqual(
     usage.body.data.allocations.map((a) => [a.batchCode, a.quantityUsed, a.remainingQuantity]),
     [
-      ['BATCH-A', '5', '0'],
-      ['BATCH-B', '3', '4'],
+      [batchCodeA, '5', '0'],
+      [batchCodeB, '3', '4'],
     ],
   );
 

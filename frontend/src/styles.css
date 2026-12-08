@@ -861,6 +861,30 @@ code {
   opacity: 1;
 }
 
+/* Field input yang benar-benar dinonaktifkan (bukan kode batch). */
+.field input:disabled {
+  border-color: var(--outline-50);
+  background: var(--surface-low);
+  color: var(--on-surface-variant);
+  opacity: 1;
+}
+
+/*
+ * Kode batch: abu-abu dan tidak bisa diubah (readOnly), tetapi tetap bisa
+ * diklik untuk menyorot/menyalin teksnya. Caret dibuat transparan agar tidak
+ * ada garis kedip saat field difokuskan.
+ */
+.field input.input-locked {
+  border-color: var(--outline-50);
+  background: var(--surface-low);
+  color: var(--on-surface-variant);
+  opacity: 1;
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+  caret-color: transparent;
+}
+
 .field-hint {
   color: var(--on-surface-variant);
   font-size: 12px;

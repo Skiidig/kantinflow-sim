@@ -18,14 +18,12 @@ export function validateReceipt(body) {
     return { body: 'Isi permintaan harus berupa objek JSON' };
   }
 
-  const { itemId, batchCode, quantity, unitCost, receivedOn, expiresOn } = body;
+  // batchCode sengaja tidak divalidasi: kode batch dibuat otomatis oleh server.
+  const { itemId, quantity, unitCost, receivedOn, expiresOn } = body;
   const fields = {};
 
   if (typeof itemId !== 'string' || !/^[a-f\d]{24}$/iu.test(itemId)) {
     fields.itemId = 'Pilih barang yang valid';
-  }
-  if (typeof batchCode !== 'string' || batchCode.trim() === '') {
-    fields.batchCode = 'Kode batch wajib diisi';
   }
   if (!isDecimal(quantity) || !/[1-9]/u.test(quantity)) {
     fields.quantity = 'Jumlah harus lebih dari 0';

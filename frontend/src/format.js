@@ -37,6 +37,31 @@ export function getOperationalDateString(date = new Date()) {
   return `${year}-${month}-${day}`;
 }
 
+// Pratinjau kode batch di form: format sama dengan backend/lib/batch-code.mjs
+// (NAMA_BARANG-YYYYMMDD-HHMM WITA). Kode final tetap dibuat server saat disimpan.
+const batchStampFormatter = new Intl.DateTimeFormat('en-US', {
+  timeZone: OPERATIONAL_TIMEZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+export function buildBatchCodePreview(name, date = new Date()) {
+  const parts = extractDateParts(batchStampFormatter, date);
+  const segment = String(name ?? '')
+    .toUpperCase()
+    .replace(/\s+/gu, '_')
+    .replace(/[^A-Z0-9_]/gu, '')
+    .replace(/^_+|_+$/gu, '')
+    .slice(0, 20)
+    .replace(/^_+|_+$/gu, '') || 'BARANG';
+  const hour = parts.hour === '24' ? '00' : parts.hour;
+  return `${segment}-${parts.year}${parts.month}${parts.day}-${hour}${parts.minute}`;
+}
+
 export function addDaysToCalendarDate(dateStr, days) {
   const date = new Date(`${dateStr}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + days);

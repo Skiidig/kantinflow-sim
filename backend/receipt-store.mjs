@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Decimal128, MongoServerError, ObjectId } from 'mongodb';
 import { ApiError } from './api-error.mjs';
+import { buildBatchCodeBase, resolveBatchCode } from './lib/batch-code.mjs';
 
 export async function prepareReceiptStore(db) {
   await db.collection('stockTransactions').createIndex(
@@ -26,9 +27,10 @@ function asDecimal(value, field) {
 
 export async function saveReceipt({ client, db, actorId, key, body }) {
   const itemId = new ObjectId(body.itemId);
+  // body.batchCode diabaikan: kode batch dibuat otomatis di dalam transaksi.
+  // requestHash hanya memuat isian klien agar retry tidak bentrok 409 karena kode berubah.
   const receipt = {
     itemId: itemId.toHexString(),
-    batchCode: body.batchCode.trim(),
     quantity: canonicalDecimal(body.quantity),
     unitCost: canonicalDecimal(body.unitCost),
     receivedOn: body.receivedOn,
@@ -63,8 +65,11 @@ export async function saveReceipt({ client, db, actorId, key, body }) {
       const quantity = asDecimal(receipt.quantity, 'quantity');
       const unitCost = asDecimal(receipt.unitCost, 'unitCost');
       const recordedAt = new Date();
+      const batchCode = await resolveBatchCode(
+        db, buildBatchCodeBase(item.name, recordedAt), session,
+      );
       const { insertedId: batchId } = await batches.insertOne({
-        itemId, batchCode: receipt.batchCode, receivedOn: receipt.receivedOn,
+        itemId, batchCode, receivedOn: receipt.receivedOn,
         expiresOn: receipt.expiresOn, unitCost, initialQuantity: quantity,
         remainingQuantity: quantity, recordedAt,
       }, { session });
@@ -76,6 +81,7 @@ export async function saveReceipt({ client, db, actorId, key, body }) {
       const transactionId = new ObjectId();
       const data = {
         batchId: batchId.toHexString(), transactionId: transactionId.toHexString(),
+        batchCode,
         itemId: receipt.itemId, stockBalance: balance.total.toString(), unit: item.baseUnit,
       };
       await transactions.insertOne({

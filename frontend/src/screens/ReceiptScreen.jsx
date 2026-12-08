@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, NetworkError, getItems, saveReceipt } from '../api.js';
-import { addDaysToCalendarDate, getOperationalDateString } from '../format.js';
+import { addDaysToCalendarDate, buildBatchCodePreview, getOperationalDateString } from '../format.js';
 import { resolveIdempotencyKey } from '../idempotency.js';
 import Icon from '../components/Icon.jsx';
 
-const formFieldNames = ['itemId', 'batchCode', 'quantity', 'unitCost', 'receivedOn', 'expiresOn'];
+const formFieldNames = ['itemId', 'quantity', 'unitCost', 'receivedOn', 'expiresOn'];
 
 function initialForm(itemId = '') {
   const today = getOperationalDateString();
   return {
     itemId,
-    batchCode: '',
     quantity: '',
     unitCost: '',
     receivedOn: today,
@@ -38,6 +37,8 @@ export default function ReceiptScreen({ session, onLogout, onToast }) {
   const [formNotice, setFormNotice] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [receipt, setReceipt] = useState(null);
+  // Kode batch asli dari server setelah tersimpan; sebelumnya memakai pratinjau lokal.
+  const [savedBatchCode, setSavedBatchCode] = useState('');
   const pendingKeyRef = useRef(null);
   const inFlightRef = useRef(false);
   const quantityRef = useRef(null);
@@ -79,8 +80,13 @@ export default function ReceiptScreen({ session, onLogout, onToast }) {
   const selectedItem = items.find((item) => item.id === form.itemId) ?? null;
   const currentUnit = selectedItem?.baseUnit ?? 'satuan';
   const quantityScale = selectedItem?.quantityScale ?? 0;
+  // Pratinjau tampilan kode batch (server tetap pembuat final).
+  const previewBatchCode = selectedItem ? buildBatchCodePreview(selectedItem.name) : '';
+  const shownBatchCode = savedBatchCode || previewBatchCode;
 
   function updateField(name, value) {
+    // Isian berubah: kode tersimpan tidak lagi valid untuk pengiriman berikutnya.
+    setSavedBatchCode('');
     setForm((previous) => ({ ...previous, [name]: value }));
     setFieldErrors((previous) => {
       if (!previous[name]) return previous;
@@ -102,7 +108,6 @@ export default function ReceiptScreen({ session, onLogout, onToast }) {
 
     const payload = {
       itemId: selectedItem.id,
-      batchCode: form.batchCode.trim(),
       quantity: form.quantity.trim(),
       unitCost: form.unitCost.trim(),
       receivedOn: form.receivedOn,
@@ -132,18 +137,19 @@ export default function ReceiptScreen({ session, onLogout, onToast }) {
         idempotencyKey: resolvedKey.key,
       });
       pendingKeyRef.current = null;
+      setSavedBatchCode(data.batchCode);
       setReceipt({
         ...data,
         itemName: selectedItem.name,
         itemCode: selectedItem.code,
-        batchCode: payload.batchCode,
+        batchCode: data.batchCode,
         quantity: payload.quantity,
         fingerprint,
       });
       onToast?.({
         type: 'success',
         title: 'Penerimaan tersimpan',
-        message: `${selectedItem.name} (${payload.batchCode}, +${payload.quantity} ${data.unit}) tercatat. Saldo kini ${data.stockBalance} ${data.unit}.`,
+        message: `${selectedItem.name} (${data.batchCode}, +${payload.quantity} ${data.unit}) tercatat. Saldo kini ${data.stockBalance} ${data.unit}.`,
       });
       loadActiveItems({ silent: true });
     } catch (error) {
@@ -268,9 +274,11 @@ export default function ReceiptScreen({ session, onLogout, onToast }) {
                 name="batchCode"
                 type="text"
                 autoComplete="off"
-                value={form.batchCode}
-                onChange={(event) => updateField('batchCode', event.target.value)}
-                placeholder="Contoh: SUSU-20261121-A"
+                className="input-locked"
+                value={shownBatchCode}
+                placeholder="Otomatis dibuat oleh sistem"
+                readOnly
+                aria-readonly="true"
                 aria-invalid={Boolean(fieldErrors.batchCode)}
                 aria-describedby={fieldErrors.batchCode ? 'batchCode-error' : undefined}
               />
