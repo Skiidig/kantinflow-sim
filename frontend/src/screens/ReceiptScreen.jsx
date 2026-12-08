@@ -162,7 +162,7 @@ export default function ReceiptScreen({ session, onLogout, onToast }) {
     } catch (error) {
       if (error instanceof NetworkError) {
         setFormError(
-          'Koneksi ke server terputus. Isian tetap aman. Tekan Coba lagi untuk mengirim ulang dengan Idempotency-Key yang sama.',
+          'Koneksi ke server terputus. Isian tetap aman. Kirim ulang dengan tombol Simpan penerimaan untuk memakai Idempotency-Key yang sama.',
         );
       } else if (error instanceof ApiError) {
         if (error.status === 401) {
@@ -172,7 +172,7 @@ export default function ReceiptScreen({ session, onLogout, onToast }) {
 
         if (error.status >= 500) {
           setFormError(
-            'Server gagal memproses penerimaan. Isian dipertahankan; coba lagi dengan kunci idempotensi yang sama.',
+            'Server gagal memproses penerimaan. Isian dipertahankan; kirim ulang dengan tombol Simpan penerimaan (kunci idempotensi tetap sama).',
           );
         } else {
           pendingKeyRef.current = null;

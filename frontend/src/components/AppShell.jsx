@@ -152,7 +152,7 @@ export default function AppShell({ session, currentPath, onNavigate, onLogout, c
   }, [drawerOpen, isCompact, closeDrawer]);
 
   function handleSelect(path) {
-    closeDrawer({ restoreFocus: false });
+    closeDrawer({ restoreFocus: path === currentPath });
     onNavigate(path);
   }
 

@@ -36,6 +36,7 @@ export default function DisposalScreen({ session, onToast }) {
 
   const pendingKeyRef = useRef(null);
   const inFlightRef = useRef(false);
+  const batchRequestRef = useRef(0);
   const formRef = useRef(null);
   const focusRequestedRef = useRef(false);
   useFocusFirstInvalid(fieldErrors, formRef, focusRequestedRef);
@@ -70,14 +71,20 @@ export default function DisposalScreen({ session, onToast }) {
   }, []);
 
   const loadBatches = useCallback(async (itemId) => {
+    const requestId = batchRequestRef.current + 1;
+    batchRequestRef.current = requestId;
     if (!itemId) {
       setBatches([]);
       setSelectedBatchId('');
+      setBatchLoading(false);
       return;
     }
     setBatchLoading(true);
+    setBatches([]);
+    setSelectedBatchId('');
     try {
       const data = await getItemBatches(itemId, { onlyRemaining: 'true' });
+      if (requestId !== batchRequestRef.current) return;
       const list = data?.batches ?? [];
       setBatches(list);
       setSelectedBatchId((prev) => {
@@ -87,10 +94,11 @@ export default function DisposalScreen({ session, onToast }) {
       });
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) return;
+      if (requestId !== batchRequestRef.current) return;
       setBatches([]);
       setSelectedBatchId('');
     } finally {
-      setBatchLoading(false);
+      if (requestId === batchRequestRef.current) setBatchLoading(false);
     }
   }, []);
 
@@ -110,7 +118,7 @@ export default function DisposalScreen({ session, onToast }) {
 
   async function handleSubmit(event) {
     event.preventDefault();
-    if (submitting || inFlightRef.current) return;
+    if (submitting || inFlightRef.current || batchLoading) return;
     if (!selectedBatch) {
       focusRequestedRef.current = true;
       setFieldErrors({ batchId: 'Pilih batch yang memiliki sisa stok' });
@@ -154,7 +162,7 @@ export default function DisposalScreen({ session, onToast }) {
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) return;
       if (err instanceof NetworkError) {
-        setFormError('Koneksi terputus. Tekan Coba lagi untuk mengirim ulang dengan Idempotency-Key yang sama.');
+        setFormError('Koneksi terputus. Kirim ulang dengan tombol Catat pembuangan stok untuk memakai Idempotency-Key yang sama.');
       } else if (err instanceof ApiError) {
         if (err.status < 500) pendingKeyRef.current = null;
         if (err.status === 400 && err.fields) {
@@ -220,7 +228,13 @@ export default function DisposalScreen({ session, onToast }) {
                     value={selectedItemId}
                     disabled={itemsLoading || items.length === 0}
                     onChange={(event) => {
-                      setSelectedItemId(event.target.value);
+                      const nextItemId = event.target.value;
+                      if (nextItemId === selectedItemId) return;
+                      setSelectedItemId(nextItemId);
+                      setBatches([]);
+                      setSelectedBatchId('');
+                      setQuantity('');
+                      setReason('');
                       setLastResult(null);
                       setFieldErrors({});
                       setFormError('');
@@ -409,7 +423,7 @@ export default function DisposalScreen({ session, onToast }) {
               <button
                 type="submit"
                 className="btn-danger"
-                disabled={submitting || !selectedBatch}
+                disabled={submitting || !selectedBatch || batchLoading}
               >
                 {submitting && <span className="spinner" aria-hidden="true" />}
                 {submitting ? 'Menyimpan pembuangan…' : 'Catat pembuangan stok'}

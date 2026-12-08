@@ -20,10 +20,14 @@ export default function ToastContainer({ toasts, onDismiss, onPause, onResume })
             className={`toast toast--${type}`}
             role={type === 'error' ? 'alert' : 'status'}
             onMouseEnter={() => onPause?.(toast.id)}
-            onMouseLeave={() => onResume?.(toast.id)}
+            onMouseLeave={(event) => {
+              if (!event.currentTarget.contains(document.activeElement)) onResume?.(toast.id);
+            }}
             onFocusCapture={() => onPause?.(toast.id)}
             onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget)) onResume?.(toast.id);
+              if (!event.currentTarget.contains(event.relatedTarget) && !event.currentTarget.matches(':hover')) {
+                onResume?.(toast.id);
+              }
             }}
           >
             <span className={`toast-icon toast-icon--${type}`} aria-hidden="true">

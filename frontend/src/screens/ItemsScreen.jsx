@@ -631,6 +631,7 @@ export default function ItemsScreen({
                     <input
                       id="item-name"
                       type="text"
+                      data-modal-initial-focus
                       value={form.name}
                       onChange={(event) => updateFormField('name', event.target.value)}
                       placeholder="Contoh: Susu Kotak Full Cream 250ml"
@@ -646,7 +647,6 @@ export default function ItemsScreen({
                     <input
                       id="item-code"
                       type="text"
-                      data-modal-initial-focus
                       value={form.code}
                       onChange={(event) => updateFormField('code', event.target.value)}
                       placeholder="Contoh: SUSU-KOTAK"

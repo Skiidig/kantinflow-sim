@@ -224,6 +224,7 @@ export default function DashboardScreen({ session, onNavigate, onOpenItemBatches
                         <button
                           type="button"
                           className="btn-table"
+                          aria-label={`Catat pembuangan ${batch.itemName}`}
                           onClick={() => onNavigate('/disposals')}
                         >
                           Catat pembuangan
@@ -342,6 +343,7 @@ export default function DashboardScreen({ session, onNavigate, onOpenItemBatches
                           <button
                             type="button"
                             className="btn-table"
+                            aria-label={`Pemakaian FEFO ${batch.itemName}`}
                             onClick={() => onNavigate('/usages')}
                           >
                             Pemakaian FEFO
@@ -431,6 +433,7 @@ export default function DashboardScreen({ session, onNavigate, onOpenItemBatches
                                 <button
                                   type="button"
                                   className="btn-table"
+                                  aria-label={`Cek batch ${item.name}`}
                                   onClick={() => onOpenItemBatches(item.id)}
                                 >
                                   Cek batch
@@ -467,6 +470,7 @@ export default function DashboardScreen({ session, onNavigate, onOpenItemBatches
                           <button
                             type="button"
                             className="btn-table"
+                            aria-label={`Cek batch ${item.name}`}
                             onClick={() => onOpenItemBatches(item.id)}
                           >
                             Cek batch

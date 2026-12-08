@@ -28,6 +28,7 @@ export default function UsageScreen({ session, onToast }) {
 
   const pendingKeyRef = useRef(null);
   const inFlightRef = useRef(false);
+  const batchRequestRef = useRef(0);
   const formRef = useRef(null);
   const focusRequestedRef = useRef(false);
   useFocusFirstInvalid(fieldErrors, formRef, focusRequestedRef);
@@ -61,19 +62,25 @@ export default function UsageScreen({ session, onToast }) {
   }, []);
 
   const loadItemBatches = useCallback(async (itemId) => {
+    const requestId = batchRequestRef.current + 1;
+    batchRequestRef.current = requestId;
     if (!itemId) {
       setBatchInfo(null);
+      setBatchLoading(false);
       return;
     }
     setBatchLoading(true);
+    setBatchInfo(null);
     try {
       const data = await getItemBatches(itemId, { onlyRemaining: 'true' });
+      if (requestId !== batchRequestRef.current) return;
       setBatchInfo(data);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) return;
+      if (requestId !== batchRequestRef.current) return;
       setBatchInfo(null);
     } finally {
-      setBatchLoading(false);
+      if (requestId === batchRequestRef.current) setBatchLoading(false);
     }
   }, []);
 
@@ -92,9 +99,9 @@ export default function UsageScreen({ session, onToast }) {
   const expiredRemainingCount = (batchInfo?.batches ?? []).filter(
     (batch) => batch.status === 'KEDALUWARSA',
   ).length;
-  const unit = batchInfo?.item?.baseUnit ?? selectedItem?.baseUnit ?? 'satuan';
-  const usableStock = batchInfo?.item?.usableStock ?? selectedItem?.usableStock ?? '0';
-  const physicalStock = batchInfo?.item?.physicalStock ?? selectedItem?.physicalStock ?? '0';
+  const unit = selectedItem?.baseUnit ?? batchInfo?.item?.baseUnit ?? 'satuan';
+  const usableStock = selectedItem?.usableStock ?? batchInfo?.item?.usableStock ?? '0';
+  const physicalStock = selectedItem?.physicalStock ?? batchInfo?.item?.physicalStock ?? '0';
   const quantityScale = selectedItem?.quantityScale ?? 0;
 
   async function handleSubmit(event) {
@@ -138,7 +145,7 @@ export default function UsageScreen({ session, onToast }) {
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) return;
       if (err instanceof NetworkError) {
-        setFormError('Koneksi terputus. Tekan Coba lagi untuk mengirim ulang dengan Idempotency-Key yang sama.');
+        setFormError('Koneksi terputus. Kirim ulang dengan tombol Catat pemakaian FEFO untuk memakai Idempotency-Key yang sama.');
       } else if (err instanceof ApiError) {
         if (err.status < 500) pendingKeyRef.current = null;
         if (err.status === 400 && err.fields) {
@@ -202,7 +209,10 @@ export default function UsageScreen({ session, onToast }) {
                     value={selectedItemId}
                     disabled={itemsLoading || items.length === 0}
                     onChange={(event) => {
-                      setSelectedItemId(event.target.value);
+                      const nextItemId = event.target.value;
+                      if (nextItemId === selectedItemId) return;
+                      setSelectedItemId(nextItemId);
+                      setBatchInfo(null);
                       setLastResult(null);
                       setFieldErrors({});
                       setFormError('');
@@ -393,11 +403,17 @@ export default function UsageScreen({ session, onToast }) {
                 </div>
                 <div>
                   <dt>Batch layak</dt>
-                  <dd>{usableBatches.length} batch</dd>
+                  <dd>{batchLoading ? 'Memuat…' : `${usableBatches.length} batch`}</dd>
                 </div>
                 <div>
                   <dt>Batch kedaluwarsa</dt>
-                  <dd>{expiredRemainingCount > 0 ? `${expiredRemainingCount} dilewati` : 'Tidak ada'}</dd>
+                  <dd>
+                    {batchLoading
+                      ? '—'
+                      : expiredRemainingCount > 0
+                        ? `${expiredRemainingCount} dilewati`
+                        : 'Tidak ada'}
+                  </dd>
                 </div>
               </dl>
               <p className="balance-note">
