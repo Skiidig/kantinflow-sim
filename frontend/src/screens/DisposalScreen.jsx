@@ -188,7 +188,8 @@ export default function DisposalScreen({ session, onToast }) {
         <div>
           <h1>Pembuangan stok per batch</h1>
           <p className="lede">
-            Pilih batch yang masih bersisa, catat jumlah dan alasan pembuangan agar saldo fisik tetap akurat.
+            Pilih batch yang masih bersisa, catat jumlah dan alasan pembuangan agar
+            saldo fisik tetap akurat.
           </p>
         </div>
       </div>
@@ -207,169 +208,203 @@ export default function DisposalScreen({ session, onToast }) {
             {formError && <div className="form-alert" role="alert">{formError}</div>}
 
             <form ref={formRef} className="stack-form" onSubmit={handleSubmit} noValidate>
-              <div className="field">
-                <label htmlFor="disposal-item">Barang</label>
-                <select
-                  id="disposal-item"
-                  value={selectedItemId}
-                  disabled={itemsLoading || items.length === 0}
-                  onChange={(event) => {
-                    setSelectedItemId(event.target.value);
-                    setFieldErrors({});
-                    setFormError('');
-                    pendingKeyRef.current = null;
-                  }}
-                  aria-invalid={Boolean(fieldErrors.itemId || batchErrorTarget === 'disposal-item')}
-                  aria-describedby={[
-                    fieldErrors.itemId ? 'disposal-item-error' : null,
-                    batchErrorTarget === 'disposal-item' ? 'disposal-batch-error' : null,
-                  ].filter(Boolean).join(' ') || undefined}
-                >
-                  {itemsLoading ? (
-                    <option value="">Memuat daftar barang…</option>
-                  ) : items.length === 0 ? (
-                    <option value="">Belum ada barang</option>
-                  ) : (
-                    items.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.code} — {item.name} (fisik: {item.physicalStock} {item.baseUnit})
-                      </option>
-                    ))
-                  )}
-                </select>
-                {fieldErrors.itemId && <p className="field-error" id="disposal-item-error">{fieldErrors.itemId}</p>}
-              </div>
-
-              <div className="field">
-                <label id="disposal-batch-label">Pilih batch yang akan dibuang</label>
-                {batchLoading ? (
-                  <div className="loading-panel loading-panel--compact" role="status">
-                    <span className="spinner spinner--dark" aria-hidden="true" />
-                    <span>Memuat batch tersisa…</span>
-                  </div>
-                ) : batches.length === 0 ? (
-                  <p className="field-hint">Barang ini tidak memiliki batch dengan sisa stok.</p>
-                ) : (
-                  <div
-                    className="batch-picker-list"
-                    role="radiogroup"
-                    aria-labelledby="disposal-batch-label"
-                    aria-invalid={batchErrorTarget === 'disposal-batch'}
-                    aria-describedby={batchErrorTarget === 'disposal-batch' ? 'disposal-batch-error' : undefined}
-                    tabIndex={-1}
+              <fieldset className="form-section">
+                <legend>Barang &amp; stok</legend>
+                <p className="form-section-note">
+                  Pilih barang aktif yang masih memiliki batch bersisa.
+                </p>
+                <div className="field">
+                  <label htmlFor="disposal-item">Barang<span className="req" aria-hidden="true">*</span></label>
+                  <select
+                    id="disposal-item"
+                    value={selectedItemId}
+                    disabled={itemsLoading || items.length === 0}
+                    onChange={(event) => {
+                      setSelectedItemId(event.target.value);
+                      setLastResult(null);
+                      setFieldErrors({});
+                      setFormError('');
+                      pendingKeyRef.current = null;
+                    }}
+                    aria-required="true"
+                    aria-invalid={Boolean(fieldErrors.itemId || batchErrorTarget === 'disposal-item')}
+                    aria-describedby={[
+                      fieldErrors.itemId ? 'disposal-item-error' : null,
+                      batchErrorTarget === 'disposal-item' ? 'disposal-batch-error' : null,
+                    ].filter(Boolean).join(' ') || undefined}
                   >
-                    {batches.map((batch) => {
-                      const statusMeta = getBatchStatusMeta(batch.status);
-                      const checked = batch.id === selectedBatchId;
-                      return (
-                        <label
-                          key={batch.id}
-                          className={`batch-picker-item${checked ? ' batch-picker-item--selected' : ''}${batch.status === 'KEDALUWARSA' ? ' batch-picker-item--expired' : ''}`}
-                        >
-                          <input
-                            type="radio"
-                            name="disposalBatch"
-                            value={batch.id}
-                            checked={checked}
-                            onChange={() => {
-                              setSelectedBatchId(batch.id);
-                              setFieldErrors({});
-                              setFormError('');
-                              pendingKeyRef.current = null;
-                              if (batch.status === 'KEDALUWARSA' && !reason) {
-                                setReason('Kedaluwarsa');
-                              }
-                            }}
-                          />
-                          <div className="batch-picker-meta">
-                            <strong className="mono">{batch.batchCode}</strong>
-                            <span>Kedaluwarsa {formatDateId(batch.expiresOn)}</span>
-                          </div>
-                          <span className={`badge badge--${statusMeta.tone}`}>{statusMeta.label}</span>
-                          <strong className="fefo-qty">
-                            {batch.remainingQuantity} {unit}
-                          </strong>
-                        </label>
-                      );
-                    })}
-                  </div>
-                )}
-                {fieldErrors.batchId && <p className="field-error" id="disposal-batch-error">{fieldErrors.batchId}</p>}
-              </div>
+                    {itemsLoading ? (
+                      <option value="">Memuat daftar barang…</option>
+                    ) : items.length === 0 ? (
+                      <option value="">Belum ada barang</option>
+                    ) : (
+                      items.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.code} — {item.name} (fisik: {item.physicalStock} {item.baseUnit})
+                        </option>
+                      ))
+                    )}
+                  </select>
+                  {fieldErrors.itemId && <p className="field-error" id="disposal-item-error">{fieldErrors.itemId}</p>}
+                  {selectedItem && (
+                    <p className="field-hint">
+                      Stok fisik: <strong>{selectedItem.physicalStock} {selectedItem.baseUnit}</strong>
+                      {' · '}stok layak: {selectedItem.usableStock} {selectedItem.baseUnit}.
+                    </p>
+                  )}
+                </div>
+              </fieldset>
 
-              <div className="field">
-                <div className="label-row">
-                  <label htmlFor="disposal-qty">Jumlah dibuang</label>
-                  {selectedBatch && (
-                    <button
-                      type="button"
-                      className="btn-link"
-                      onClick={() => {
-                        setQuantity(selectedBatch.remainingQuantity);
+              <fieldset className="form-section">
+                <legend>Batch yang dibuang</legend>
+                <p className="form-section-note">
+                  Hanya batch dengan sisa stok yang ditampilkan. Batch kedaluwarsa
+                  didahulukan.
+                </p>
+                <div className="field">
+                  <label id="disposal-batch-label">Pilih batch<span className="req" aria-hidden="true">*</span></label>
+                  {batchLoading ? (
+                    <div className="loading-panel loading-panel--compact" role="status">
+                      <span className="spinner spinner--dark" aria-hidden="true" />
+                      <span>Memuat batch tersisa…</span>
+                    </div>
+                  ) : batches.length === 0 ? (
+                    <p className="field-hint">Barang ini tidak memiliki batch dengan sisa stok.</p>
+                  ) : (
+                    <div
+                      className="batch-picker-list"
+                      role="radiogroup"
+                      aria-labelledby="disposal-batch-label"
+                      aria-required="true"
+                      aria-invalid={batchErrorTarget === 'disposal-batch'}
+                      aria-describedby={batchErrorTarget === 'disposal-batch' ? 'disposal-batch-error' : undefined}
+                      tabIndex={-1}
+                    >
+                      {batches.map((batch) => {
+                        const statusMeta = getBatchStatusMeta(batch.status);
+                        const checked = batch.id === selectedBatchId;
+                        return (
+                          <label
+                            key={batch.id}
+                            className={`batch-picker-item${checked ? ' batch-picker-item--selected' : ''}${batch.status === 'KEDALUWARSA' ? ' batch-picker-item--expired' : ''}`}
+                          >
+                            <input
+                              type="radio"
+                              name="disposalBatch"
+                              value={batch.id}
+                              checked={checked}
+                              onChange={() => {
+                                setSelectedBatchId(batch.id);
+                                setLastResult(null);
+                                setFieldErrors({});
+                                setFormError('');
+                                pendingKeyRef.current = null;
+                                if (batch.status === 'KEDALUWARSA' && !reason) {
+                                  setReason('Kedaluwarsa');
+                                }
+                              }}
+                            />
+                            <div className="batch-picker-meta">
+                              <strong className="mono">{batch.batchCode}</strong>
+                              <span>Kedaluwarsa {formatDateId(batch.expiresOn)}</span>
+                            </div>
+                            <span className={`badge badge--${statusMeta.tone}`}>{statusMeta.label}</span>
+                            <strong className="fefo-qty">
+                              {batch.remainingQuantity} {unit}
+                            </strong>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {fieldErrors.batchId && <p className="field-error" id="disposal-batch-error">{fieldErrors.batchId}</p>}
+                </div>
+              </fieldset>
+
+              <fieldset className="form-section">
+                <legend>Jumlah &amp; alasan</legend>
+                <p className="form-section-note">
+                  Alasan wajib diisi dan tersimpan di riwayat transaksi.
+                </p>
+                <div className="field">
+                  <div className="label-row">
+                    <label htmlFor="disposal-qty">Jumlah dibuang<span className="req" aria-hidden="true">*</span></label>
+                    {selectedBatch && (
+                      <button
+                        type="button"
+                        className="btn-link"
+                        onClick={() => {
+                          setQuantity(selectedBatch.remainingQuantity);
+                          setFieldErrors((prev) => ({ ...prev, quantity: undefined }));
+                          setFormError('');
+                        }}
+                      >
+                        Buang semua sisa ({selectedBatch.remainingQuantity} {unit})
+                      </button>
+                    )}
+                  </div>
+                  <div className={`input-affix${fieldErrors.quantity ? ' input-affix--error' : ''}`}>
+                    <input
+                      id="disposal-qty"
+                      type="number"
+                      min="0"
+                      step={quantityStepForScale(quantityScale)}
+                      inputMode={quantityScale > 0 ? 'decimal' : 'numeric'}
+                      value={quantity}
+                      onChange={(event) => {
+                        setQuantity(event.target.value);
                         setFieldErrors((prev) => ({ ...prev, quantity: undefined }));
                         setFormError('');
                       }}
-                    >
-                      Buang semua sisa ({selectedBatch.remainingQuantity} {unit})
-                    </button>
+                      placeholder="0"
+                      aria-required="true"
+                      aria-invalid={Boolean(fieldErrors.quantity)}
+                      aria-describedby={fieldErrors.quantity ? 'disposal-qty-error' : undefined}
+                    />
+                    <span>{unit}</span>
+                  </div>
+                  {selectedBatch && !fieldErrors.quantity && (
+                    <p className="field-hint">Maksimal sisa batch ini: {selectedBatch.remainingQuantity} {unit}.</p>
                   )}
+                  {fieldErrors.quantity && <p className="field-error" id="disposal-qty-error">{fieldErrors.quantity}</p>}
                 </div>
-                <div className={`input-affix${fieldErrors.quantity ? ' input-affix--error' : ''}`}>
+
+                <div className="field field--spaced">
+                  <label htmlFor="disposal-reason">Alasan pembuangan<span className="req" aria-hidden="true">*</span></label>
+                  <div className="chip-row" aria-label="Pilihan cepat alasan">
+                    {REASON_PRESETS.map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        className={`reason-chip${reason === preset ? ' reason-chip--active' : ''}`}
+                        onClick={() => {
+                          setReason(preset);
+                          setFieldErrors((prev) => ({ ...prev, reason: undefined }));
+                          setFormError('');
+                        }}
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
                   <input
-                    id="disposal-qty"
-                    type="number"
-                    min="0"
-                    step={quantityStepForScale(quantityScale)}
-                    inputMode={quantityScale > 0 ? 'decimal' : 'numeric'}
-                    value={quantity}
+                    id="disposal-reason"
+                    type="text"
+                    value={reason}
                     onChange={(event) => {
-                      setQuantity(event.target.value);
-                      setFieldErrors((prev) => ({ ...prev, quantity: undefined }));
+                      setReason(event.target.value);
+                      setFieldErrors((prev) => ({ ...prev, reason: undefined }));
                       setFormError('');
                     }}
-                    placeholder="0"
-                    aria-invalid={Boolean(fieldErrors.quantity)}
-                    aria-describedby={fieldErrors.quantity ? 'disposal-qty-error' : undefined}
+                    placeholder="Tulis alasan pembuangan (wajib diisi)"
+                    maxLength={300}
+                    aria-required="true"
+                    aria-invalid={Boolean(fieldErrors.reason)}
+                    aria-describedby={fieldErrors.reason ? 'disposal-reason-error' : undefined}
                   />
-                  <span>{unit}</span>
+                  {fieldErrors.reason && <p className="field-error" id="disposal-reason-error">{fieldErrors.reason}</p>}
                 </div>
-                {fieldErrors.quantity && <p className="field-error" id="disposal-qty-error">{fieldErrors.quantity}</p>}
-              </div>
-
-              <div className="field">
-                <label htmlFor="disposal-reason">Alasan pembuangan</label>
-                <div className="chip-row" aria-label="Pilihan cepat alasan">
-                  {REASON_PRESETS.map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      className={`reason-chip${reason === preset ? ' reason-chip--active' : ''}`}
-                      onClick={() => {
-                        setReason(preset);
-                        setFieldErrors((prev) => ({ ...prev, reason: undefined }));
-                        setFormError('');
-                      }}
-                    >
-                      {preset}
-                    </button>
-                  ))}
-                </div>
-                <input
-                  id="disposal-reason"
-                  type="text"
-                  value={reason}
-                  onChange={(event) => {
-                    setReason(event.target.value);
-                    setFieldErrors((prev) => ({ ...prev, reason: undefined }));
-                    setFormError('');
-                  }}
-                  placeholder="Tulis alasan pembuangan (wajib diisi)"
-                  maxLength={300}
-                  aria-invalid={Boolean(fieldErrors.reason)}
-                  aria-describedby={fieldErrors.reason ? 'disposal-reason-error' : undefined}
-                />
-                {fieldErrors.reason && <p className="field-error" id="disposal-reason-error">{fieldErrors.reason}</p>}
-              </div>
+              </fieldset>
 
               <button
                 type="submit"
@@ -377,13 +412,13 @@ export default function DisposalScreen({ session, onToast }) {
                 disabled={submitting || !selectedBatch}
               >
                 {submitting && <span className="spinner" aria-hidden="true" />}
-                {submitting ? 'Menyimpan pembuangan…' : 'Catat Pembuangan Stok'}
+                {submitting ? 'Menyimpan pembuangan…' : 'Catat pembuangan stok'}
               </button>
             </form>
           </section>
         </div>
 
-        {/* Panel Konfirmasi Pembuangan */}
+        {/* Panel konteks dan konfirmasi pembuangan */}
         <aside
           className={`card balance-card${lastResult ? ' balance-card--success' : ''}`}
           aria-live="polite"
@@ -393,7 +428,7 @@ export default function DisposalScreen({ session, onToast }) {
               <span className="success-mark" aria-hidden="true">
                 <Icon name="check" size={18} />
               </span>
-              <p className="balance-caption">Sisa batch {lastResult.batchCode}</p>
+              <p className="balance-caption">Sisa batch · {lastResult.batchCode}</p>
               <p className="balance-number">
                 {lastResult.batchRemainingQuantity}
                 <span>{lastResult.unit}</span>
@@ -421,8 +456,42 @@ export default function DisposalScreen({ session, onToast }) {
                 </div>
               </dl>
               <p className="balance-note">
-                Transaksi pembuangan tercatat di riwayat dan otomatis masuk ke ringkasan biaya admin.
+                Transaksi pembuangan tercatat di riwayat dan otomatis masuk ke
+                ringkasan biaya admin.
               </p>
+            </>
+          ) : selectedBatch ? (
+            <>
+              <p className="balance-caption">Batch terpilih</p>
+              <h2 className="context-title">{selectedItem?.name ?? 'Barang'}</h2>
+              <p className="context-meta mono">{selectedBatch.batchCode}</p>
+              <dl className="context-list">
+                <div>
+                  <dt>Kedaluwarsa</dt>
+                  <dd>{formatDateId(selectedBatch.expiresOn)}</dd>
+                </div>
+                <div>
+                  <dt>Sisa batch</dt>
+                  <dd>{selectedBatch.remainingQuantity} {unit}</dd>
+                </div>
+                <div>
+                  <dt>Stok fisik barang</dt>
+                  <dd>{selectedItem?.physicalStock ?? '0'} {unit}</dd>
+                </div>
+                <div>
+                  <dt>Stok layak barang</dt>
+                  <dd>{selectedItem?.usableStock ?? '0'} {unit}</dd>
+                </div>
+              </dl>
+              <p className="balance-note">
+                Jumlah tidak boleh melebihi sisa batch. Pengurangan diproses atomik
+                oleh server.
+              </p>
+              <ol className="flow-list">
+                <li>Pilih barang &amp; batch</li>
+                <li>Isi jumlah &amp; alasan</li>
+                <li>Simpan pengurangan atomik</li>
+              </ol>
             </>
           ) : (
             <>
@@ -431,7 +500,8 @@ export default function DisposalScreen({ session, onToast }) {
               </span>
               <p className="balance-caption">Belum ada pencatatan</p>
               <p className="balance-empty-copy">
-                Setelah pembuangan disimpan, sisa batch dan saldo barang terbaru akan muncul di sini.
+                Setelah pembuangan disimpan, sisa batch dan saldo barang terbaru akan
+                muncul di sini.
               </p>
               <ol className="flow-list">
                 <li>Pilih barang &amp; batch tersisa</li>

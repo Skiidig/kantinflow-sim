@@ -162,13 +162,14 @@ export default function UsersScreen({ session, onToast }) {
 
           <form ref={formRef} className="stack-form" onSubmit={handleCreateUser} noValidate>
             <div className="field">
-              <label htmlFor="user-name">Nama Lengkap</label>
+              <label htmlFor="user-name">Nama lengkap<span className="req" aria-hidden="true">*</span></label>
               <input
                 id="user-name"
                 type="text"
                 value={form.name}
                 onChange={(event) => updateField('name', event.target.value)}
                 placeholder="Contoh: Siti Rahayu"
+                aria-required="true"
                 aria-invalid={Boolean(fieldErrors.name)}
                 aria-describedby={fieldErrors.name ? 'user-name-error' : undefined}
               />
@@ -176,13 +177,14 @@ export default function UsersScreen({ session, onToast }) {
             </div>
 
             <div className="field">
-              <label htmlFor="user-email">Email</label>
+              <label htmlFor="user-email">Email<span className="req" aria-hidden="true">*</span></label>
               <input
                 id="user-email"
                 type="email"
                 value={form.email}
                 onChange={(event) => updateField('email', event.target.value)}
                 placeholder="petugas@kantinflow.local"
+                aria-required="true"
                 aria-invalid={Boolean(fieldErrors.email)}
                 aria-describedby={fieldErrors.email ? 'user-email-error' : undefined}
               />
@@ -190,7 +192,7 @@ export default function UsersScreen({ session, onToast }) {
             </div>
 
             <div className="field">
-              <label htmlFor="user-password">Password Awal</label>
+              <label htmlFor="user-password">Password awal<span className="req" aria-hidden="true">*</span></label>
               <input
                 id="user-password"
                 type="password"
@@ -198,6 +200,7 @@ export default function UsersScreen({ session, onToast }) {
                 value={form.password}
                 onChange={(event) => updateField('password', event.target.value)}
                 placeholder="Minimal 6 karakter"
+                aria-required="true"
                 aria-invalid={Boolean(fieldErrors.password)}
                 aria-describedby={fieldErrors.password ? 'user-password-error' : undefined}
               />
@@ -205,16 +208,17 @@ export default function UsersScreen({ session, onToast }) {
             </div>
 
             <div className="field">
-              <label htmlFor="user-role">Peran</label>
+              <label htmlFor="user-role">Peran<span className="req" aria-hidden="true">*</span></label>
               <select
                 id="user-role"
                 value={form.role}
                 onChange={(event) => updateField('role', event.target.value)}
+                aria-required="true"
                 aria-invalid={Boolean(fieldErrors.role)}
                 aria-describedby={fieldErrors.role ? 'user-role-error' : undefined}
               >
-                <option value="petugas">Petugas (Operasional Stok)</option>
-                <option value="admin">Admin (Akses Penuh)</option>
+                <option value="petugas">Petugas (operasional stok)</option>
+                <option value="admin">Admin (akses penuh)</option>
               </select>
               {fieldErrors.role && <p className="field-error" id="user-role-error">{fieldErrors.role}</p>}
             </div>
@@ -273,7 +277,7 @@ export default function UsersScreen({ session, onToast }) {
             </div>
           ) : (
             <div className="table-wrap" role="region" aria-label="Daftar akun petugas" tabIndex={0}>
-              <table className="data-table">
+              <table className="data-table responsive-table">
                 <caption className="sr-only">Daftar akun petugas, peran, status, dan tanggal dibuat</caption>
                 <thead>
                   <tr>
@@ -289,25 +293,25 @@ export default function UsersScreen({ session, onToast }) {
                     const isSelf = user.id === session.user.id;
                     return (
                       <tr key={user.id} className={!user.isActive ? 'row-muted' : undefined}>
-                        <td>
+                        <td data-label="Pengguna">
                           <strong>{user.name ?? 'Tanpa nama'}</strong>
                           <span className="sub-cell">{user.email}</span>
                         </td>
-                        <td>
+                        <td data-label="Peran">
                           <span className={`badge badge--${user.role === 'admin' ? 'admin' : 'info'}`}>
                             {getRoleLabel(user.role)}
                           </span>
                         </td>
-                        <td>
+                        <td data-label="Status">
                           <span className={`badge badge--${user.isActive ? 'success' : 'muted'}`}>
                             {user.isActive ? 'Aktif' : 'Nonaktif'}
                           </span>
                         </td>
-                        <td>{formatDateTimeId(user.createdAt)}</td>
-                        <td className="col-actions">
+                        <td data-label="Dibuat">{formatDateTimeId(user.createdAt)}</td>
+                        <td data-label="Aksi" className="col-actions">
                           <button
                             type="button"
-                            className={`btn-table${user.isActive ? ' btn-table--danger' : ''}`}
+                            className={`btn-table${user.isActive && !isSelf ? ' btn-table--danger' : ''}`}
                             disabled={isSelf || togglingId === user.id}
                             aria-label={
                               isSelf

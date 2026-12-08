@@ -170,7 +170,8 @@ export default function UsageScreen({ session, onToast }) {
         <div>
           <h1>Pemakaian stok (FEFO)</h1>
           <p className="lede">
-            Sistem memotong batch layak dengan kedaluwarsa terdekat dan menolak jika stok layak kurang.
+            Sistem memotong batch layak dengan kedaluwarsa terdekat dan menolak jika
+            stok layak kurang.
           </p>
         </div>
       </div>
@@ -189,80 +190,96 @@ export default function UsageScreen({ session, onToast }) {
             {formError && <div className="form-alert" role="alert">{formError}</div>}
 
             <form ref={formRef} className="stack-form" onSubmit={handleSubmit} noValidate>
-              <div className="field">
-                <label htmlFor="usage-item">Barang</label>
-                <select
-                  id="usage-item"
-                  value={selectedItemId}
-                  disabled={itemsLoading || items.length === 0}
-                  onChange={(event) => {
-                    setSelectedItemId(event.target.value);
-                    setFieldErrors({});
-                    setFormError('');
-                    pendingKeyRef.current = null;
-                  }}
-                  aria-invalid={Boolean(fieldErrors.itemId)}
-                  aria-describedby={fieldErrors.itemId ? 'usage-item-error' : undefined}
-                >
-                  {itemsLoading ? (
-                    <option value="">Memuat daftar barang…</option>
-                  ) : items.length === 0 ? (
-                    <option value="">Belum ada barang aktif</option>
-                  ) : (
-                    items.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.code} — {item.name} (layak: {item.usableStock} {item.baseUnit})
-                      </option>
-                    ))
-                  )}
-                </select>
-                {fieldErrors.itemId && <p className="field-error" id="usage-item-error">{fieldErrors.itemId}</p>}
-                {selectedItem && (
-                  <p className="field-hint">
-                    Stok layak tersedia: <strong>{usableStock} {unit}</strong> · Total fisik: {physicalStock} {unit}
-                    {expiredRemainingCount > 0 && ` (${expiredRemainingCount} batch kedaluwarsa dilewati)`}.
-                  </p>
-                )}
-              </div>
-
-              <div className="field">
-                <label htmlFor="usage-qty">Jumlah pemakaian</label>
-                <div className={`input-affix${fieldErrors.quantity ? ' input-affix--error' : ''}`}>
-                  <input
-                    id="usage-qty"
-                    type="number"
-                    min="0"
-                    step={quantityStepForScale(quantityScale)}
-                    inputMode={quantityScale > 0 ? 'decimal' : 'numeric'}
-                    value={quantity}
+              <fieldset className="form-section">
+                <legend>Barang &amp; stok</legend>
+                <p className="form-section-note">
+                  Pilih barang aktif. Stok layak adalah jumlah yang boleh dipakai FEFO.
+                </p>
+                <div className="field">
+                  <label htmlFor="usage-item">Barang<span className="req" aria-hidden="true">*</span></label>
+                  <select
+                    id="usage-item"
+                    value={selectedItemId}
+                    disabled={itemsLoading || items.length === 0}
                     onChange={(event) => {
-                      setQuantity(event.target.value);
-                      setFieldErrors((prev) => ({ ...prev, quantity: undefined }));
+                      setSelectedItemId(event.target.value);
+                      setLastResult(null);
+                      setFieldErrors({});
                       setFormError('');
+                      pendingKeyRef.current = null;
                     }}
-                    placeholder="0"
-                    aria-invalid={Boolean(fieldErrors.quantity)}
-                    aria-describedby={fieldErrors.quantity ? 'usage-qty-error' : undefined}
-                  />
-                  <span>{unit}</span>
+                    aria-required="true"
+                    aria-invalid={Boolean(fieldErrors.itemId)}
+                    aria-describedby={fieldErrors.itemId ? 'usage-item-error' : undefined}
+                  >
+                    {itemsLoading ? (
+                      <option value="">Memuat daftar barang…</option>
+                    ) : items.length === 0 ? (
+                      <option value="">Belum ada barang aktif</option>
+                    ) : (
+                      items.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.code} — {item.name} (layak: {item.usableStock} {item.baseUnit})
+                        </option>
+                      ))
+                    )}
+                  </select>
+                  {fieldErrors.itemId && <p className="field-error" id="usage-item-error">{fieldErrors.itemId}</p>}
+                  {selectedItem && (
+                    <p className="field-hint">
+                      Stok layak tersedia: <strong>{usableStock} {unit}</strong> · total fisik: {physicalStock} {unit}
+                      {expiredRemainingCount > 0 && ` · ${expiredRemainingCount} batch kedaluwarsa dilewati`}.
+                    </p>
+                  )}
                 </div>
-                {fieldErrors.quantity && <p className="field-error" id="usage-qty-error">{fieldErrors.quantity}</p>}
-              </div>
+              </fieldset>
 
-              <div className="field">
-                <label htmlFor="usage-note">Catatan (opsional)</label>
-                <input
-                  id="usage-note"
-                  type="text"
-                  value={note}
-                  onChange={(event) => setNote(event.target.value)}
-                  placeholder="Contoh: Penyajian jam istirahat sesi 1"
-                  maxLength={500}
-                  aria-invalid={Boolean(fieldErrors.note)}
-                  aria-describedby={fieldErrors.note ? 'usage-note-error' : undefined}
-                />
-                {fieldErrors.note && <p className="field-error" id="usage-note-error">{fieldErrors.note}</p>}
-              </div>
+              <fieldset className="form-section">
+                <legend>Jumlah pemakaian</legend>
+                <p className="form-section-note">
+                  Jumlah ini akan dipotong lintas batch oleh server. Periksa pratinjau
+                  urutan sebelum menyimpan.
+                </p>
+                <div className="field">
+                  <label htmlFor="usage-qty">Jumlah<span className="req" aria-hidden="true">*</span></label>
+                  <div className={`input-affix${fieldErrors.quantity ? ' input-affix--error' : ''}`}>
+                    <input
+                      id="usage-qty"
+                      type="number"
+                      min="0"
+                      step={quantityStepForScale(quantityScale)}
+                      inputMode={quantityScale > 0 ? 'decimal' : 'numeric'}
+                      value={quantity}
+                      onChange={(event) => {
+                        setQuantity(event.target.value);
+                        setFieldErrors((prev) => ({ ...prev, quantity: undefined }));
+                        setFormError('');
+                      }}
+                      placeholder="0"
+                      aria-required="true"
+                      aria-invalid={Boolean(fieldErrors.quantity)}
+                      aria-describedby={fieldErrors.quantity ? 'usage-qty-error' : undefined}
+                    />
+                    <span>{unit}</span>
+                  </div>
+                  {fieldErrors.quantity && <p className="field-error" id="usage-qty-error">{fieldErrors.quantity}</p>}
+                </div>
+
+                <div className="field field--spaced">
+                  <label htmlFor="usage-note">Catatan (opsional)</label>
+                  <input
+                    id="usage-note"
+                    type="text"
+                    value={note}
+                    onChange={(event) => setNote(event.target.value)}
+                    placeholder="Contoh: Penyajian jam istirahat sesi 1"
+                    maxLength={500}
+                    aria-invalid={Boolean(fieldErrors.note)}
+                    aria-describedby={fieldErrors.note ? 'usage-note-error' : undefined}
+                  />
+                  {fieldErrors.note && <p className="field-error" id="usage-note-error">{fieldErrors.note}</p>}
+                </div>
+              </fieldset>
 
               <button
                 type="submit"
@@ -270,17 +287,20 @@ export default function UsageScreen({ session, onToast }) {
                 disabled={submitting || !selectedItem}
               >
                 {submitting && <span className="spinner" aria-hidden="true" />}
-                {submitting ? 'Memproses FEFO…' : 'Catat Pemakaian FEFO'}
+                {submitting ? 'Memproses FEFO…' : 'Catat pemakaian FEFO'}
               </button>
             </form>
           </section>
 
-          {/* Pratinjau Urutan Batch FEFO */}
-          <section className="card panel-card">
+          {/* Pratinjau urutan batch FEFO */}
+          <section className="card panel-card" aria-labelledby="fefo-preview-title">
             <div className="panel-header">
               <div>
-                <h2>Pratinjau Urutan Batch FEFO</h2>
-                <p>Urutan batch layak yang akan dipotong otomatis dari kedaluwarsa paling dekat.</p>
+                <h2 id="fefo-preview-title">Pratinjau urutan batch FEFO</h2>
+                <p>
+                  Urutan perkiraan berdasarkan kedaluwarsa terdekat. Alokasi final
+                  dihitung server saat pemakaian disimpan.
+                </p>
               </div>
             </div>
 
@@ -317,7 +337,7 @@ export default function UsageScreen({ session, onToast }) {
           </section>
         </div>
 
-        {/* Panel Konfirmasi Alokasi FEFO */}
+        {/* Panel konteks dan konfirmasi alokasi FEFO */}
         <aside
           className={`card balance-card${lastResult ? ' balance-card--success' : ''}`}
           aria-live="polite"
@@ -327,13 +347,13 @@ export default function UsageScreen({ session, onToast }) {
               <span className="success-mark" aria-hidden="true">
                 <Icon name="check" size={18} />
               </span>
-              <p className="balance-caption">Sisa stok layak ({lastResult.itemName})</p>
+              <p className="balance-caption">Sisa stok layak · {lastResult.itemName}</p>
               <p className="balance-number">
                 {lastResult.usableStock}
                 <span>{lastResult.unit}</span>
               </p>
 
-              <p className="allocation-heading">Rincian batch terpotong:</p>
+              <p className="allocation-heading">Rincian batch terpotong</p>
               <ul className="allocation-list">
                 {lastResult.allocations.map((alloc) => (
                   <li key={alloc.batchId}>
@@ -357,6 +377,39 @@ export default function UsageScreen({ session, onToast }) {
                 </div>
               </dl>
             </>
+          ) : selectedItem ? (
+            <>
+              <p className="balance-caption">Barang terpilih</p>
+              <h2 className="context-title">{selectedItem.name}</h2>
+              <p className="context-meta mono">{selectedItem.code}</p>
+              <dl className="context-list">
+                <div>
+                  <dt>Stok layak</dt>
+                  <dd>{usableStock} {unit}</dd>
+                </div>
+                <div>
+                  <dt>Stok fisik</dt>
+                  <dd>{physicalStock} {unit}</dd>
+                </div>
+                <div>
+                  <dt>Batch layak</dt>
+                  <dd>{usableBatches.length} batch</dd>
+                </div>
+                <div>
+                  <dt>Batch kedaluwarsa</dt>
+                  <dd>{expiredRemainingCount > 0 ? `${expiredRemainingCount} dilewati` : 'Tidak ada'}</dd>
+                </div>
+              </dl>
+              <p className="balance-note">
+                Pratinjau batch mengikuti data saat ini. Alokasi dan saldo akhir
+                ditentukan server saat pemakaian disimpan.
+              </p>
+              <ol className="flow-list">
+                <li>Pilih barang aktif</li>
+                <li>Periksa urutan batch FEFO</li>
+                <li>Masukkan jumlah &amp; simpan</li>
+              </ol>
+            </>
           ) : (
             <>
               <span className="balance-empty-icon" aria-hidden="true">
@@ -364,7 +417,8 @@ export default function UsageScreen({ session, onToast }) {
               </span>
               <p className="balance-caption">Belum ada pemakaian</p>
               <p className="balance-empty-copy">
-                Setelah disimpan, rincian potongan per batch dan saldo terbaru akan muncul di sini.
+                Setelah disimpan, rincian potongan per batch dan saldo terbaru akan
+                muncul di sini.
               </p>
               <ol className="flow-list">
                 <li>Pilih barang aktif</li>

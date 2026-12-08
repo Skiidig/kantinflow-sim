@@ -10,6 +10,7 @@ import {
   updateItem,
 } from '../api.js';
 import { formatDateId, formatRupiah, getBatchStatusMeta } from '../format.js';
+import { hasActiveItemFilters, resultSummary, stockLevelPercent } from '../stock.js';
 import Icon from '../components/Icon.jsx';
 import Modal from '../components/Modal.jsx';
 
@@ -178,6 +179,22 @@ export default function ItemsScreen({
     setEditingItem(null);
   }
 
+  const filtersActive = hasActiveItemFilters({
+    search: searchInput,
+    status: statusFilter,
+    lowStock: lowStockFilter,
+    sort: sortOption,
+  });
+
+  function resetFilters() {
+    setSearchInput('');
+    setDebouncedQuery('');
+    setStatusFilter('all');
+    setLowStockFilter('');
+    setSortOption('name:asc');
+    setPage(1);
+  }
+
   function updateFormField(field, value) {
     setForm((prev) => ({ ...prev, [field]: value }));
     setFieldErrors((prev) => {
@@ -331,8 +348,8 @@ export default function ItemsScreen({
       </div>
 
       {/* Filter & Search Toolbar */}
-      <section className="card toolbar-card" aria-label="Pencarian dan filter barang">
-        <div className="toolbar-grid">
+      <section className="card toolbar-card filter-bar" aria-label="Pencarian dan filter barang">
+        <div className="toolbar-grid toolbar-grid--5">
           <div className="field toolbar-search">
             <label htmlFor="items-search">Cari nama atau kode</label>
             <input
@@ -361,7 +378,7 @@ export default function ItemsScreen({
           </div>
 
           <div className="field">
-            <label htmlFor="items-lowstock">Kondisi Stok</label>
+            <label htmlFor="items-lowstock">Kondisi stok</label>
             <select
               id="items-lowstock"
               value={lowStockFilter}
@@ -391,7 +408,25 @@ export default function ItemsScreen({
               ))}
             </select>
           </div>
+
+          <div className="field">
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={resetFilters}
+              disabled={!filtersActive}
+            >
+              <Icon name="refresh" size={14} />
+              Reset filter
+            </button>
+          </div>
         </div>
+
+        <p className="result-summary" role="status" aria-live="polite">
+          {loading
+            ? 'Memuat daftar barang…'
+            : `${resultSummary(items.length, meta.total, 'barang')}${filtersActive ? ' sesuai filter' : ''}`}
+        </p>
       </section>
 
       {error && (
@@ -411,103 +446,120 @@ export default function ItemsScreen({
           <div className="empty-state">
             <strong>Belum ada barang yang cocok.</strong>
             <p>Coba ubah kata kunci pencarian atau filter, atau tambahkan barang baru.</p>
+            {filtersActive && (
+              <button type="button" className="btn-secondary" onClick={resetFilters}>
+                Reset filter
+              </button>
+            )}
           </div>
         ) : (
           <>
             <div className="table-wrap" role="region" aria-label="Daftar barang" tabIndex={0}>
-              <table className="data-table">
+              <table className="data-table responsive-table">
                 <caption className="sr-only">Daftar barang, stok layak, stok fisik, dan status</caption>
                 <thead>
                   <tr>
-                    <th scope="col">Kode</th>
-                    <th scope="col">Nama Barang</th>
+                    <th scope="col">Barang</th>
                     <th scope="col">Satuan</th>
-                    <th scope="col">Stok Layak</th>
-                    <th scope="col">Stok Fisik</th>
-                    <th scope="col">Min. Stok</th>
+                    <th scope="col">Stok layak / minimum</th>
+                    <th scope="col">Stok fisik</th>
                     <th scope="col">Status</th>
                     <th className="col-actions" scope="col">Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {items.map((item) => (
-                    <tr
-                      key={item.id}
-                      className={!item.isActive ? 'row-muted' : undefined}
-                    >
-                      <td className="mono">{item.code}</td>
-                      <td>
-                        <strong>{item.name}</strong>
-                        {item.quantityScale > 0 && (
-                          <span className="sub-cell">Desimal {item.quantityScale} digit</span>
-                        )}
-                      </td>
-                      <td>{item.baseUnit}</td>
-                      <td>
-                        <strong>{item.usableStock}</strong> {item.baseUnit}
-                      </td>
-                      <td>{item.physicalStock} {item.baseUnit}</td>
-                      <td>{item.minimumStock} {item.baseUnit}</td>
-                      <td>
-                        <div className="badge-group">
-                          {item.isActive ? (
-                            <span className="badge badge--success">Aktif</span>
-                          ) : (
-                            <span className="badge badge--muted">Arsip</span>
+                  {items.map((item) => {
+                    const percent = stockLevelPercent(item.usableStock, item.minimumStock);
+                    const tone = Number(item.usableStock) === 0 ? 'danger' : 'warning';
+                    return (
+                      <tr
+                        key={item.id}
+                        className={!item.isActive ? 'row-muted' : undefined}
+                      >
+                        <td data-label="Barang">
+                          <strong>{item.name}</strong>
+                          <span className="sub-cell mono">{item.code}</span>
+                          {item.quantityScale > 0 && (
+                            <span className="sub-cell">Desimal {item.quantityScale} digit</span>
                           )}
-                          {item.isLowStock && (
-                            <span className="badge badge--warning">Menipis</span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="col-actions">
-                        <div className="action-row">
-                          <button
-                            type="button"
-                            className="btn-table"
-                            aria-label={`Lihat batch ${item.name}`}
-                            onClick={() => {
-                              setOnlyRemaining(false);
-                              setBatchItemId(item.id);
-                            }}
-                          >
-                            Batch
-                          </button>
-                          {isAdmin && (
-                            <>
-                              <button
-                                type="button"
-                                className="btn-table"
-                                aria-label={`Ubah ${item.name}`}
-                                onClick={() => openEditModal(item)}
-                              >
-                                Ubah
-                              </button>
-                              {item.isActive ? (
-                                <button
-                                  type="button"
-                                  className="btn-table btn-table--danger"
-                                  aria-label={`Hapus atau arsipkan ${item.name}`}
-                                  onClick={() => setConfirmItem(item)}
-                                >
-                                  Hapus / Arsip
-                                </button>
-                              ) : (
+                        </td>
+                        <td data-label="Satuan">{item.baseUnit}</td>
+                        <td data-label="Stok layak / minimum">
+                          <div className={`stock-level stock-level--${item.isLowStock ? tone : 'success'}`}>
+                            <span className="stock-level-text">
+                              <strong>{item.usableStock}</strong> / {item.minimumStock} {item.baseUnit}
+                            </span>
+                            <span className="stock-level-track" aria-hidden="true">
+                              <span className="stock-level-fill" style={{ width: `${percent}%` }} />
+                            </span>
+                          </div>
+                        </td>
+                        <td data-label="Stok fisik" className="nowrap">
+                          {item.physicalStock} {item.baseUnit}
+                        </td>
+                        <td data-label="Status">
+                          <div className="badge-group">
+                            {item.isActive ? (
+                              <span className="badge badge--success">Aktif</span>
+                            ) : (
+                              <span className="badge badge--muted">Arsip</span>
+                            )}
+                            {item.isLowStock && (
+                              <span className={`badge badge--${Number(item.usableStock) === 0 ? 'danger' : 'warning'}`}>
+                                {Number(item.usableStock) === 0 ? 'Habis' : 'Menipis'}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td data-label="Aksi" className="col-actions">
+                          <div className="action-row">
+                            <button
+                              type="button"
+                              className="btn-table"
+                              aria-label={`Lihat batch ${item.name}`}
+                              onClick={() => {
+                                setOnlyRemaining(false);
+                                setBatchItemId(item.id);
+                              }}
+                            >
+                              Batch
+                            </button>
+                            {isAdmin && (
+                              <>
                                 <button
                                   type="button"
                                   className="btn-table"
-                                  aria-label={`Aktifkan ${item.name}`}
-                                  onClick={() => handleReactivate(item)}
+                                  aria-label={`Ubah ${item.name}`}
+                                  onClick={() => openEditModal(item)}
                                 >
-                                  Aktifkan
+                                  Ubah
                                 </button>
-                              )}
-                            </>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                                {item.isActive ? (
+                                  <button
+                                    type="button"
+                                    className="btn-table btn-table--danger"
+                                    aria-label={`Hapus / Arsip ${item.name}`}
+                                    onClick={() => setConfirmItem(item)}
+                                  >
+                                    Hapus / Arsip
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className="btn-table"
+                                    aria-label={`Aktifkan ${item.name}`}
+                                    onClick={() => handleReactivate(item)}
+                                  >
+                                    Aktifkan
+                                  </button>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -568,88 +620,110 @@ export default function ItemsScreen({
             {formError && <div className="form-alert" role="alert">{formError}</div>}
 
             <form ref={formRef} className="modal-form" onSubmit={handleSaveItem} noValidate>
-              <div className="field">
-                <label htmlFor="item-code">Kode Barang</label>
-                <input
-                  id="item-code"
-                  type="text"
-                  data-modal-initial-focus
-                  value={form.code}
-                  onChange={(event) => updateFormField('code', event.target.value)}
-                  placeholder="Contoh: SUSU-KOTAK"
-                  aria-invalid={Boolean(fieldErrors.code)}
-                  aria-describedby={fieldErrors.code ? 'item-code-error' : undefined}
-                />
-                {fieldErrors.code && <p className="field-error" id="item-code-error">{fieldErrors.code}</p>}
-              </div>
+              <fieldset className="form-section">
+                <legend>Identitas barang</legend>
+                <p className="form-section-note">
+                  Nama dan kode ini yang akan muncul di dashboard, riwayat, dan laporan.
+                </p>
+                <div className="form-grid">
+                  <div className="field field--full">
+                    <label htmlFor="item-name">Nama barang<span className="req" aria-hidden="true">*</span></label>
+                    <input
+                      id="item-name"
+                      type="text"
+                      value={form.name}
+                      onChange={(event) => updateFormField('name', event.target.value)}
+                      placeholder="Contoh: Susu Kotak Full Cream 250ml"
+                      aria-required="true"
+                      aria-invalid={Boolean(fieldErrors.name)}
+                      aria-describedby={fieldErrors.name ? 'item-name-error' : undefined}
+                    />
+                    {fieldErrors.name && <p className="field-error" id="item-name-error">{fieldErrors.name}</p>}
+                  </div>
 
-              <div className="field">
-                <label htmlFor="item-unit">Satuan Dasar</label>
-                <input
-                  id="item-unit"
-                  type="text"
-                  value={form.baseUnit}
-                  onChange={(event) => updateFormField('baseUnit', event.target.value)}
-                  placeholder="kotak, kg, liter, bungkus"
-                  aria-invalid={Boolean(fieldErrors.baseUnit)}
-                  aria-describedby={fieldErrors.baseUnit ? 'item-unit-error' : undefined}
-                />
-                {fieldErrors.baseUnit && <p className="field-error" id="item-unit-error">{fieldErrors.baseUnit}</p>}
-              </div>
+                  <div className="field">
+                    <label htmlFor="item-code">Kode barang<span className="req" aria-hidden="true">*</span></label>
+                    <input
+                      id="item-code"
+                      type="text"
+                      data-modal-initial-focus
+                      value={form.code}
+                      onChange={(event) => updateFormField('code', event.target.value)}
+                      placeholder="Contoh: SUSU-KOTAK"
+                      aria-required="true"
+                      aria-invalid={Boolean(fieldErrors.code)}
+                      aria-describedby={`item-code-hint${fieldErrors.code ? ' item-code-error' : ''}`}
+                    />
+                    <p className="field-hint" id="item-code-hint">
+                      Huruf, angka, titik, garis bawah, atau tanda hubung.
+                    </p>
+                    {fieldErrors.code && <p className="field-error" id="item-code-error">{fieldErrors.code}</p>}
+                  </div>
 
-              <div className="field field--full">
-                <label htmlFor="item-name">Nama Barang</label>
-                <input
-                  id="item-name"
-                  type="text"
-                  value={form.name}
-                  onChange={(event) => updateFormField('name', event.target.value)}
-                  placeholder="Contoh: Susu Kotak Full Cream 250ml"
-                  aria-invalid={Boolean(fieldErrors.name)}
-                  aria-describedby={fieldErrors.name ? 'item-name-error' : undefined}
-                />
-                {fieldErrors.name && <p className="field-error" id="item-name-error">{fieldErrors.name}</p>}
-              </div>
+                  <div className="field">
+                    <label htmlFor="item-unit">Satuan dasar<span className="req" aria-hidden="true">*</span></label>
+                    <input
+                      id="item-unit"
+                      type="text"
+                      value={form.baseUnit}
+                      onChange={(event) => updateFormField('baseUnit', event.target.value)}
+                      placeholder="kotak, kg, liter, bungkus"
+                      aria-required="true"
+                      aria-invalid={Boolean(fieldErrors.baseUnit)}
+                      aria-describedby={fieldErrors.baseUnit ? 'item-unit-error' : undefined}
+                    />
+                    {fieldErrors.baseUnit && <p className="field-error" id="item-unit-error">{fieldErrors.baseUnit}</p>}
+                  </div>
+                </div>
+              </fieldset>
 
-              <div className="field">
-                <label htmlFor="item-min">Batas Stok Minimum</label>
-                <input
-                  id="item-min"
-                  type="number"
-                  min="0"
-                  step="any"
-                  value={form.minimumStock}
-                  onChange={(event) => updateFormField('minimumStock', event.target.value)}
-                  aria-invalid={Boolean(fieldErrors.minimumStock)}
-                  aria-describedby={fieldErrors.minimumStock ? 'item-min-error' : undefined}
-                />
-                {fieldErrors.minimumStock && <p className="field-error" id="item-min-error">{fieldErrors.minimumStock}</p>}
-              </div>
+              <fieldset className="form-section">
+                <legend>Stok &amp; ketelitian</legend>
+                <p className="form-section-note">
+                  Batas minimum memicu peringatan stok menipis di dashboard.
+                </p>
+                <div className="form-grid">
+                  <div className="field">
+                    <label htmlFor="item-min">Batas stok minimum</label>
+                    <input
+                      id="item-min"
+                      type="number"
+                      min="0"
+                      step="any"
+                      value={form.minimumStock}
+                      onChange={(event) => updateFormField('minimumStock', event.target.value)}
+                      aria-invalid={Boolean(fieldErrors.minimumStock)}
+                      aria-describedby={fieldErrors.minimumStock ? 'item-min-error' : undefined}
+                    />
+                    {fieldErrors.minimumStock && <p className="field-error" id="item-min-error">{fieldErrors.minimumStock}</p>}
+                  </div>
 
-              <div className="field">
-                <label htmlFor="item-scale">Ketelitian Satuan</label>
-                <select
-                  id="item-scale"
-                  value={form.quantityScale}
-                  onChange={(event) => updateFormField('quantityScale', Number(event.target.value))}
-                  aria-invalid={Boolean(fieldErrors.quantityScale)}
-                  aria-describedby={fieldErrors.quantityScale ? 'item-scale-error' : undefined}
-                >
-                  <option value={0}>0 — Bilangan bulat (kotak, pcs)</option>
-                  <option value={1}>1 — 1 angka desimal (0.5)</option>
-                  <option value={2}>2 — 2 angka desimal (0.25 kg)</option>
-                  <option value={3}>3 — 3 angka desimal (0.125 kg)</option>
-                </select>
-                {fieldErrors.quantityScale && <p className="field-error" id="item-scale-error">{fieldErrors.quantityScale}</p>}
-              </div>
+                  <div className="field">
+                    <label htmlFor="item-scale">Ketelitian satuan</label>
+                    <select
+                      id="item-scale"
+                      value={form.quantityScale}
+                      onChange={(event) => updateFormField('quantityScale', Number(event.target.value))}
+                      aria-invalid={Boolean(fieldErrors.quantityScale)}
+                      aria-describedby={fieldErrors.quantityScale ? 'item-scale-error' : undefined}
+                    >
+                      <option value={0}>0 - bilangan bulat (kotak, pcs)</option>
+                      <option value={1}>1 - satu angka desimal (0,5)</option>
+                      <option value={2}>2 - dua angka desimal (0,25 kg)</option>
+                      <option value={3}>3 - tiga angka desimal (0,125 kg)</option>
+                    </select>
+                    {fieldErrors.quantityScale && <p className="field-error" id="item-scale-error">{fieldErrors.quantityScale}</p>}
+                  </div>
+                </div>
+              </fieldset>
 
-              <div className="modal-actions field--full">
+              <div className="modal-actions">
                 <button type="button" className="btn-secondary" onClick={closeFormModal} disabled={saving}>
                   Batal
                 </button>
                 <button type="submit" className="btn-primary" disabled={saving}>
                   {saving && <span className="spinner" aria-hidden="true" />}
-                  {saving ? 'Menyimpan…' : modalMode === 'create' ? 'Simpan Barang' : 'Simpan Perubahan'}
+                  {saving ? 'Menyimpan…' : modalMode === 'create' ? 'Simpan barang' : 'Simpan perubahan'}
                 </button>
               </div>
             </form>
@@ -774,16 +848,16 @@ export default function ItemsScreen({
               </div>
             ) : (
               <div className="table-wrap" role="region" aria-label="Daftar batch barang" tabIndex={0}>
-                <table className="data-table">
+                <table className="data-table responsive-table">
                   <caption className="sr-only">Daftar batch dengan urutan FEFO</caption>
                   <thead>
                     <tr>
-                      <th scope="col">Kode Batch</th>
-                      <th scope="col">Tgl Masuk</th>
+                      <th scope="col">Batch</th>
+                      <th scope="col">Tanggal masuk</th>
                       <th scope="col">Kedaluwarsa</th>
                       <th scope="col">Awal</th>
                       <th scope="col">Sisa</th>
-                      {isAdmin && <th scope="col">Harga Beli</th>}
+                      {isAdmin && <th scope="col">Harga beli</th>}
                       <th scope="col">Status</th>
                     </tr>
                   </thead>
@@ -795,13 +869,13 @@ export default function ItemsScreen({
                           key={batch.id}
                           className={batch.status === 'HABIS' ? 'row-muted' : undefined}
                         >
-                          <td className="mono">{batch.batchCode}</td>
-                          <td>{formatDateId(batch.receivedOn)}</td>
-                          <td><strong>{formatDateId(batch.expiresOn)}</strong></td>
-                          <td>{batch.initialQuantity} {batchData.item.baseUnit}</td>
-                          <td><strong>{batch.remainingQuantity}</strong> {batchData.item.baseUnit}</td>
-                          {isAdmin && <td>{formatRupiah(batch.unitCost)}</td>}
-                          <td>
+                          <td data-label="Batch" className="mono">{batch.batchCode}</td>
+                          <td data-label="Tanggal masuk">{formatDateId(batch.receivedOn)}</td>
+                          <td data-label="Kedaluwarsa"><strong>{formatDateId(batch.expiresOn)}</strong></td>
+                          <td data-label="Awal">{batch.initialQuantity} {batchData.item.baseUnit}</td>
+                          <td data-label="Sisa"><span><strong>{batch.remainingQuantity}</strong> {batchData.item.baseUnit}</span></td>
+                          {isAdmin && <td data-label="Harga beli">{formatRupiah(batch.unitCost)}</td>}
+                          <td data-label="Status">
                             <span className={`badge badge--${statusMeta.tone}`}>
                               {statusMeta.label}
                             </span>
