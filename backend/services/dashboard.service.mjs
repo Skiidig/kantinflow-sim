@@ -68,7 +68,16 @@ export async function getDashboardData(db, { role, days = 3, today = toLocalDate
                 physicalStock: { $sum: '$remainingQuantity' },
                 usableStock: {
                   $sum: {
-                    $cond: [{ $gte: ['$expiresOn', today] }, '$remainingQuantity', ZERO_DECIMAL],
+                    $cond: [
+                      {
+                        $and: [
+                          { $gte: ['$expiresOn', today] },
+                          { $lte: ['$receivedOn', today] },
+                        ],
+                      },
+                      '$remainingQuantity',
+                      ZERO_DECIMAL,
+                    ],
                   },
                 },
               },

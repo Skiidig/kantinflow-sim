@@ -7,7 +7,11 @@ import { prepareDatabase } from '../db-indexes.mjs';
 
 export const TEST_MONGODB_URI = process.env.TEST_MONGODB_URI;
 
-export async function createTestContext(t, { tokenTtl = '5m' } = {}) {
+export async function createTestContext(t, {
+  tokenTtl = '5m',
+  trustProxy = false,
+  loginRateLimit = {},
+} = {}) {
   const client = new MongoClient(TEST_MONGODB_URI, { serverSelectionTimeoutMS: 6000 });
   await client.connect();
   const isolationId = randomBytes(12).toString('hex');
@@ -23,7 +27,14 @@ export async function createTestContext(t, { tokenTtl = '5m' } = {}) {
 
   await prepareDatabase(db);
   const secret = randomBytes(32).toString('hex');
-  const app = createApp({ client, db, jwtSecret: secret, tokenTtl });
+  const app = createApp({
+    client,
+    db,
+    jwtSecret: secret,
+    tokenTtl,
+    trustProxy,
+    loginRateLimit,
+  });
   const api = request(app);
 
   function signToken(userId, role, expiresIn = tokenTtl) {

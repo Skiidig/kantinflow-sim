@@ -77,6 +77,7 @@ test('FR-006 atomic FEFO usage and FR-007 batch disposal with admin-only cost re
   const zeroUsage = await api
     .post('/api/v1/stock/usages')
     .set('Authorization', `Bearer ${petugasToken}`)
+    .set('Idempotency-Key', 'fefo-zero-usage')
     .send({ itemId: susuId.toHexString(), quantity: '0' });
   assert.equal(zeroUsage.status, 400);
   assert.equal(zeroUsage.body.error.code, 'VALIDATION_ERROR');
@@ -122,6 +123,7 @@ test('FR-006 atomic FEFO usage and FR-007 batch disposal with admin-only cost re
   const insufficient = await api
     .post('/api/v1/stock/usages')
     .set('Authorization', `Bearer ${petugasToken}`)
+    .set('Idempotency-Key', 'fefo-insufficient-usage')
     .send({ itemId: susuId.toHexString(), quantity: '5' });
   assert.equal(insufficient.status, 409);
   assert.equal(insufficient.body.error.code, 'INSUFFICIENT_USABLE_STOCK');
@@ -135,6 +137,7 @@ test('FR-006 atomic FEFO usage and FR-007 batch disposal with admin-only cost re
   const invalidDisposal = await api
     .post('/api/v1/stock/disposals')
     .set('Authorization', `Bearer ${petugasToken}`)
+    .set('Idempotency-Key', 'fefo-invalid-disposal')
     .send({ batchId: expiredBatchId.toHexString(), quantity: '0', reason: '' });
   assert.equal(invalidDisposal.status, 400);
   assert.deepEqual(Object.keys(invalidDisposal.body.error.fields).sort(), ['quantity', 'reason']);
@@ -142,6 +145,7 @@ test('FR-006 atomic FEFO usage and FR-007 batch disposal with admin-only cost re
   const overDispose = await api
     .post('/api/v1/stock/disposals')
     .set('Authorization', `Bearer ${petugasToken}`)
+    .set('Idempotency-Key', 'fefo-over-dispose')
     .send({ batchId: expiredBatchId.toHexString(), quantity: '4', reason: 'Kedaluwarsa' });
   assert.equal(overDispose.status, 409);
   assert.equal(overDispose.body.error.code, 'INSUFFICIENT_BATCH_STOCK');
@@ -168,6 +172,7 @@ test('FR-006 atomic FEFO usage and FR-007 batch disposal with admin-only cost re
   const disposeDamaged = await api
     .post('/api/v1/stock/disposals')
     .set('Authorization', `Bearer ${adminToken}`)
+    .set('Idempotency-Key', 'fefo-dispose-damaged')
     .send({ batchId: batchBId.toHexString(), quantity: '1', reason: 'Kemasan bocor' });
   assert.equal(disposeDamaged.status, 201);
   assert.equal(disposeDamaged.body.data.batchRemainingQuantity, '3');

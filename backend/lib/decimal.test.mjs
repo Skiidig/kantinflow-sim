@@ -4,6 +4,7 @@ import {
   absDecimal,
   addDecimals,
   compareDecimals,
+  decimalFractionDigits,
   mulDecimals,
   negateDecimal,
   subDecimals,
@@ -19,4 +20,12 @@ test('exact decimal arithmetic avoids floating point drift', () => {
   assert.equal(negateDecimal('5.50'), '-5.5');
   assert.equal(negateDecimal('0.00'), '0');
   assert.equal(absDecimal('-7.25'), '7.25');
+});
+
+test('decimalFractionDigits handles canonical and exponential Decimal128 strings', () => {
+  assert.equal(decimalFractionDigits('1.5'), 1);
+  assert.equal(decimalFractionDigits('0'), 0);
+  assert.equal(decimalFractionDigits('1E-7'), 7);
+  assert.equal(decimalFractionDigits('1.25E-7'), 9);
+  assert.equal(decimalFractionDigits('1E+5'), 0);
 });

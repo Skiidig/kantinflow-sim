@@ -5,6 +5,9 @@ export function errorHandler(err, req, res, next) {
   if (err instanceof ApiError) {
     const error = { code: err.code };
     if (err.fields) error.fields = err.fields;
+    if (err.headers) {
+      for (const [name, value] of Object.entries(err.headers)) res.setHeader(name, value);
+    }
     return res.status(err.status).json({ error });
   }
   if (err.type === 'entity.parse.failed') {

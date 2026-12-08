@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { ApiError } from '../api-error.mjs';
+import { toLocalDateString } from '../lib/format.mjs';
 import { ROLES } from '../middleware/auth.mjs';
 import { saveReceipt } from '../receipt-store.mjs';
 import { recordDisposal, validateDisposal } from '../services/disposal.service.mjs';
@@ -12,7 +13,7 @@ export function createStockRouter({ client, db, authenticate, authorize }) {
 
   router.post('/receipts', ...canOperate, async (req, res) => {
     const fields = validateReceipt(req.body);
-    const key = req.get('Idempotency-Key');
+    const key = req.get('Idempotency-Key')?.trim();
     if (!key || key.length > 128) fields.idempotencyKey = 'Isi Idempotency-Key yang valid';
     if (Object.keys(fields).length) throw new ApiError(400, 'VALIDATION_ERROR', fields);
 
@@ -27,18 +28,19 @@ export function createStockRouter({ client, db, authenticate, authorize }) {
   });
 
   router.post('/usages', ...canOperate, async (req, res) => {
-    const fields = validateUsage(req.body);
-    const rawKey = req.get('Idempotency-Key');
-    if (rawKey !== undefined && (rawKey.trim() === '' || rawKey.length > 128)) {
-      fields.idempotencyKey = 'Isi Idempotency-Key yang valid';
-    }
+    // Satu tanggal WITA dipakai untuk validasi dan seluruh transaksi.
+    const today = toLocalDateString();
+    const fields = validateUsage(req.body, { today });
+    const key = req.get('Idempotency-Key')?.trim();
+    if (!key || key.length > 128) fields.idempotencyKey = 'Isi Idempotency-Key yang valid';
     if (Object.keys(fields).length) throw new ApiError(400, 'VALIDATION_ERROR', fields);
 
     const { status, data } = await recordUsage({
       client,
       db,
       actorId: req.actorId,
-      key: rawKey,
+      key,
+      today,
       body: req.body,
     });
     res.status(status).json({ data });
@@ -46,17 +48,15 @@ export function createStockRouter({ client, db, authenticate, authorize }) {
 
   router.post('/disposals', ...canOperate, async (req, res) => {
     const fields = validateDisposal(req.body);
-    const rawKey = req.get('Idempotency-Key');
-    if (rawKey !== undefined && (rawKey.trim() === '' || rawKey.length > 128)) {
-      fields.idempotencyKey = 'Isi Idempotency-Key yang valid';
-    }
+    const key = req.get('Idempotency-Key')?.trim();
+    if (!key || key.length > 128) fields.idempotencyKey = 'Isi Idempotency-Key yang valid';
     if (Object.keys(fields).length) throw new ApiError(400, 'VALIDATION_ERROR', fields);
 
     const { status, data } = await recordDisposal({
       client,
       db,
       actorId: req.actorId,
-      key: rawKey,
+      key,
       body: req.body,
     });
     res.status(status).json({ data });

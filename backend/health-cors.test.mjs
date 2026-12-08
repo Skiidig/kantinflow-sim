@@ -26,6 +26,7 @@ test('GET /api/v1/health returns 200 ok publicly and CORS allows configured orig
 
   assert.equal(preflight.status, 204);
   assert.equal(preflight.headers['access-control-allow-origin'], 'https://kantinflow-sim.vercel.app');
+  assert.match(preflight.headers['access-control-expose-headers'] ?? '', /Retry-After/iu);
   const allowedHeaders = preflight.headers['access-control-allow-headers'];
   assert.ok(allowedHeaders.includes('Authorization'));
   assert.ok(allowedHeaders.includes('Content-Type'));
@@ -36,6 +37,7 @@ test('GET /api/v1/health returns 200 ok publicly and CORS allows configured orig
     .get('/api/v1/health')
     .set('Origin', 'http://localhost:5173');
   assert.equal(localHealth.headers['access-control-allow-origin'], 'http://localhost:5173');
+  assert.match(localHealth.headers['access-control-expose-headers'] ?? '', /Retry-After/iu);
 
   // Origin asing tidak mendapat header Access-Control-Allow-Origin
   const blocked = await api

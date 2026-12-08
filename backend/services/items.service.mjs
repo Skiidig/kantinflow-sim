@@ -1,5 +1,6 @@
 import { Decimal128, MongoServerError } from 'mongodb';
 import { ApiError } from '../api-error.mjs';
+import { decimalFractionDigits } from '../lib/decimal.mjs';
 import {
   addDaysToDateString,
   asDecimal128,
@@ -140,7 +141,16 @@ function buildStockEnrichmentStages(today) {
               physicalStock: { $sum: '$remainingQuantity' },
               usableStock: {
                 $sum: {
-                  $cond: [{ $gte: ['$expiresOn', today] }, '$remainingQuantity', ZERO_DECIMAL],
+                  $cond: [
+                    {
+                      $and: [
+                        { $gte: ['$expiresOn', today] },
+                        { $lte: ['$receivedOn', today] },
+                      ],
+                    },
+                    '$remainingQuantity',
+                    ZERO_DECIMAL,
+                  ],
                 },
               },
             },
@@ -306,8 +316,15 @@ export async function createItem(db, body, { today = toLocalDateString() } = {})
 
   try {
     const { insertedId } = await items.insertOne(doc);
-    const created = await getItemWithStock(db, insertedId, today);
-    return serializeItem(created);
+    // Barang baru belum punya batch: respons dibangun dari state insert yang sudah
+    // diketahui. Tidak ada pembacaan ulang yang bisa gagal setelah insert.
+    return serializeItem({
+      ...doc,
+      _id: insertedId,
+      physicalStock: ZERO_DECIMAL,
+      usableStock: ZERO_DECIMAL,
+      isLowStock: true,
+    });
   } catch (err) {
     if (err instanceof MongoServerError && err.code === 11000) {
       throw new ApiError(409, 'ITEM_CODE_EXISTS', { code: 'Kode barang sudah digunakan' });
@@ -330,6 +347,26 @@ export async function updateItem({ client, db }, id, body, { today = toLocalDate
         { session, returnDocument: 'after' },
       );
       if (!current) throw new ApiError(404, 'ITEM_NOT_FOUND');
+
+      // Turunkan ketelitian hanya bila sisa stok aktif masih dapat dinyatakan.
+      // Riwayat lama (initialQuantity/ledger) tidak diubah atau dipakai sebagai alasan tolakan.
+      if (parsed.quantityScale !== undefined
+        && parsed.quantityScale < (current.quantityScale ?? 0)) {
+        const liveBatches = await batches.find(
+          { itemId, remainingQuantity: { $gt: ZERO_DECIMAL } },
+          { session, projection: { remainingQuantity: 1 } },
+        ).toArray();
+        let maxFraction = 0;
+        for (const batch of liveBatches) {
+          const digits = decimalFractionDigits(decimalToString(batch.remainingQuantity));
+          maxFraction = Math.max(maxFraction, digits);
+        }
+        if (maxFraction > parsed.quantityScale) {
+          throw new ApiError(409, 'QUANTITY_SCALE_INCOMPATIBLE', {
+            quantityScale: `Sisa stok memiliki ${maxFraction} angka di belakang koma dan tidak dapat diwakili`,
+          });
+        }
+      }
 
       if (parsed.isActive === false) {
         const [balance] = await batches.aggregate([

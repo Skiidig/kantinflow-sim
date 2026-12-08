@@ -25,7 +25,7 @@ function isCalendarDate(value) {
   return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value;
 }
 
-export function validateUsage(body) {
+export function validateUsage(body, { today = toLocalDateString() } = {}) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return { body: 'Isi permintaan harus berupa objek JSON' };
   }
@@ -49,6 +49,10 @@ export function validateUsage(body) {
   if (usedOn !== undefined && usedOn !== null && usedOn !== '') {
     if (!isCalendarDate(usedOn)) {
       fields.usedOn = 'Tanggal pemakaian tidak valid (gunakan YYYY-MM-DD)';
+    } else if (usedOn !== today) {
+      // Kebijakan aplikasi: tanggal operasional server (WITA) yang menentukan
+      // kelayakan FEFO. Backdating/future-dating ditolak, bukan diam-diami diubah.
+      fields.usedOn = 'Tanggal pemakaian harus sesuai tanggal operasional server (WITA)';
     }
   }
 
@@ -58,7 +62,8 @@ export function validateUsage(body) {
 export async function recordUsage({ client, db, actorId, key, body, today = toLocalDateString() }) {
   const itemId = new ObjectId(body.itemId);
   const requestedQty = canonicalDecimal(body.quantity);
-  const effectiveDate = typeof body.usedOn === 'string' && body.usedOn ? body.usedOn : today;
+  // Satu tanggal WITA untuk seluruh operasi; body.usedOn tidak boleh menggeser FEFO.
+  const effectiveDate = today;
   const note = typeof body.note === 'string' && body.note.trim() ? body.note.trim() : undefined;
 
   const canonicalPayload = {
@@ -110,6 +115,8 @@ export async function recordUsage({ client, db, actorId, key, body, today = toLo
             itemId,
             remainingQuantity: { $gt: ZERO_DECIMAL },
             expiresOn: { $gte: effectiveDate },
+            // Stok yang diterima setelah tanggal operasional tidak layak dipakai.
+            receivedOn: { $lte: effectiveDate },
           },
           { session },
         )
@@ -168,7 +175,16 @@ export async function recordUsage({ client, db, actorId, key, body, today = toLo
             physicalStock: { $sum: '$remainingQuantity' },
             usableStock: {
               $sum: {
-                $cond: [{ $gte: ['$expiresOn', effectiveDate] }, '$remainingQuantity', ZERO_DECIMAL],
+                $cond: [
+                  {
+                    $and: [
+                      { $gte: ['$expiresOn', effectiveDate] },
+                      { $lte: ['$receivedOn', effectiveDate] },
+                    ],
+                  },
+                  '$remainingQuantity',
+                  ZERO_DECIMAL,
+                ],
               },
             },
           },

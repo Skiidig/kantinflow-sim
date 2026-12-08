@@ -42,6 +42,17 @@ function formatScaled(value, scale) {
   return negative ? `-${unsigned}` : unsigned;
 }
 
+// Decimal128.toString() memakai notasi eksponen untuk nilai sangat kecil
+// (mis. 1E-7), sehingga penghitungan digit desimal harus menangani bentuk itu.
+export function decimalFractionDigits(value) {
+  const str = String(value).trim();
+  const match = /^(-)?(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/u.exec(str);
+  if (!match) return 0;
+  const fractionLength = (match[3] ?? '').length;
+  const exponent = Number(match[4] ?? 0);
+  return Math.max(0, fractionLength - exponent);
+}
+
 export function compareDecimals(a, b) {
   const { va, vb } = align(a, b);
   if (va < vb) return -1;

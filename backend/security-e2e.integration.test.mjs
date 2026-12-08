@@ -204,6 +204,7 @@ test('End-to-end SRS flow (FR-001 s.d. FR-007) exclusively via HTTP Supertest', 
   const overUsage = await api
     .post('/api/v1/stock/usages')
     .set('Authorization', `Bearer ${staffToken}`)
+    .set('Idempotency-Key', 'e2e-over-usage')
     .send({ itemId, quantity: '5' });
   assert.equal(overUsage.status, 409);
 
