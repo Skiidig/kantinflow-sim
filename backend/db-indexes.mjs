@@ -29,6 +29,72 @@ export async function assertTransactionSupport(client) {
   return readiness;
 }
 
+// Kode batch harus unik secara global. Indeks parsial hanya mengikat nilai
+// string; batch lama tanpa batchCode tidak dipaksa berubah.
+export const BATCH_CODE_INDEX_NAME = 'batchCode_1';
+const BATCH_CODE_INDEX_OPTIONS = Object.freeze({
+  unique: true,
+  partialFilterExpression: { batchCode: { $type: 'string' } },
+  name: BATCH_CODE_INDEX_NAME,
+});
+
+export async function findDuplicateBatchCodes(db, { limit = 1 } = {}) {
+  return db.collection('batches').aggregate([
+    { $match: { batchCode: { $type: 'string' } } },
+    { $group: { _id: '$batchCode', count: { $sum: 1 } } },
+    { $match: { count: { $gt: 1 } } },
+    { $limit: limit },
+  ]).toArray();
+}
+
+export async function verifyBatchCodeUniqueness(db) {
+  try {
+    const indexes = await db.collection('batches').indexes();
+    const index = indexes.find((entry) => entry.name === BATCH_CODE_INDEX_NAME);
+    if (!index || index.unique !== true) throw new Error('Indeks batchCode tidak unik');
+    return true;
+  } catch {
+    throw new ApiError(503, 'BATCH_CODE_INDEX_INVALID');
+  }
+}
+
+// Preflight berhenti sebelum indeks dibuat bila data lama sudah duplikat.
+// Tidak ada batch yang diubah namanya; pemilik data harus memutuskan koreksinya.
+export async function prepareBatchCodeUniqueness(db) {
+  let indexes;
+  try {
+    indexes = await db.collection('batches').indexes();
+  } catch {
+    throw new ApiError(503, 'BATCH_CODE_INDEX_INVALID');
+  }
+  const existing = indexes.find((entry) => entry.name === BATCH_CODE_INDEX_NAME);
+  if (existing?.unique === true) return true;
+  if (existing) throw new ApiError(503, 'BATCH_CODE_INDEX_INVALID');
+
+  const duplicates = await findDuplicateBatchCodes(db);
+  if (duplicates.length > 0) {
+    throw new ApiError(503, 'BATCH_CODE_DUPLICATES', {
+      batchCode: 'Kode batch duplikat ditemukan; bersihkan data lama sebelum indeks unik dibuat',
+    });
+  }
+
+  try {
+    await db.collection('batches').createIndex(
+      { batchCode: 1 },
+      BATCH_CODE_INDEX_OPTIONS,
+    );
+  } catch (err) {
+    if (err?.code === 11000) {
+      throw new ApiError(503, 'BATCH_CODE_DUPLICATES', {
+        batchCode: 'Kode batch duplikat ditemukan saat indeks unik dibuat',
+      });
+    }
+    throw new ApiError(503, 'BATCH_CODE_INDEX_INVALID');
+  }
+
+  return verifyBatchCodeUniqueness(db);
+}
+
 // Spesifikasi indeks auth yang dipakai throttle dan revokasi. Diverifikasi
 // setelah pembuatan agar deploy dengan hak/opsi indeks salah gagal lebih awal.
 export const AUTH_INDEX_EXPECTATIONS = Object.freeze([
@@ -84,6 +150,7 @@ export async function prepareDatabase(db) {
 
   await db.collection('batches').createIndex({ itemId: 1, expiresOn: 1, receivedOn: 1 });
   await db.collection('batches').createIndex({ expiresOn: 1, remainingQuantity: 1 });
+  await prepareBatchCodeUniqueness(db);
   await db.collection('stockTransactions').createIndex({ itemId: 1, recordedAt: -1 });
   await db.collection('stockTransactions').createIndex({ type: 1, recordedAt: -1 });
   await db.collection('stockTransactions').createIndex({ recordedAt: -1 });

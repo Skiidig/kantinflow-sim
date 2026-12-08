@@ -1,4 +1,4 @@
-import { LOGOUT_ENDPOINT } from './logout.js';
+import { LOGOUT_ENDPOINT, LOGOUT_TIMEOUT_MS } from './logout.js';
 
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/u, '');
 
@@ -22,12 +22,13 @@ export class NetworkError extends Error {
 }
 
 export class ApiError extends Error {
-  constructor(status, payload) {
+  constructor(status, payload, headers = null) {
     super(payload?.error?.code ?? `HTTP_${status}`);
     this.name = 'ApiError';
     this.status = status;
     this.code = payload?.error?.code ?? 'UNKNOWN';
     this.fields = payload?.error?.fields ?? null;
+    this.retryAfter = headers?.get?.('Retry-After') ?? null;
   }
 }
 
@@ -43,7 +44,7 @@ function buildQuery(params = {}) {
 
 async function request(
   path,
-  { method = 'GET', body, token, idempotencyKey, skipAuthRedirect = false } = {},
+  { method = 'GET', body, token, idempotencyKey, skipAuthRedirect = false, signal } = {},
 ) {
   const bearer = token !== undefined ? token : activeToken;
   const headers = { Accept: 'application/json' };
@@ -56,6 +57,7 @@ async function request(
     response = await fetch(apiBaseUrl + path, {
       method,
       headers,
+      signal,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch (error) {
@@ -77,7 +79,7 @@ async function request(
     if (response.status === 401 && !skipAuthRedirect && bearer && unauthorizedHandler) {
       unauthorizedHandler('Sesi Anda berakhir. Silakan masuk kembali.');
     }
-    throw new ApiError(response.status, payload);
+    throw new ApiError(response.status, payload, response.headers);
   }
 
   return payload;
@@ -96,9 +98,13 @@ export async function login(email, password) {
 }
 
 export async function logout({ token } = {}) {
+  const signal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+    ? AbortSignal.timeout(LOGOUT_TIMEOUT_MS)
+    : undefined;
   return request(LOGOUT_ENDPOINT, {
     method: 'POST',
     token,
+    signal,
     // A 401/404 is handled by the caller; it must not trigger the global
     // "session expired" redirect while the user is already logging out.
     skipAuthRedirect: true,

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { logout, setAuthToken, setUnauthorizedHandler } from './api.js';
 import AppShell from './components/AppShell.jsx';
 import ToastContainer from './components/ToastContainer.jsx';
-import { logoutFailureMessage, logoutOutcome } from './logout.js';
+import { logoutResult } from './logout.js';
 import { routeLabel } from './navigation.js';
 import DashboardScreen from './screens/DashboardScreen.jsx';
 import DisposalReportScreen from './screens/DisposalReportScreen.jsx';
@@ -111,27 +111,27 @@ export default function App() {
       // Tidak ada yang perlu dibersihkan bila storage tidak tersedia.
     }
     setAuthToken(null);
-    setLoginNotice(message || 'Anda sudah keluar.');
+    setLoginNotice(message || (token
+      ? 'Sesi lokal dihapus; memeriksa pencabutan token…'
+      : 'Anda sudah keluar.'));
     setSession(null);
     if (window.location.pathname !== '/') {
       window.history.replaceState({}, '', '/');
     }
     setCurrentPath('/dashboard');
 
+    let result = logoutResult(null);
     try {
       if (token) await logout({ token });
     } catch (error) {
-      if (logoutOutcome(error) === 'failed') {
-        pushToast({
-          type: 'error',
-          title: 'Logout tidak lengkap',
-          message: logoutFailureMessage(),
-        });
-      }
+      result = logoutResult(error);
     } finally {
+      // Do not overwrite an explicit session-expiry notice. Otherwise state
+      // whether the server confirmed revocation or only the local session ended.
+      if (!message) setLoginNotice(result.message);
       loggingOutRef.current = false;
     }
-  }, [pushToast]);
+  }, []);
 
   useEffect(() => {
     sessionTokenRef.current = session?.token ?? null;

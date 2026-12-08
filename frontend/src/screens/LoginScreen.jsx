@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useFocusFirstInvalid } from '../a11y.js';
 import { ApiError, NetworkError, login } from '../api.js';
+import { formatRateLimitMessage, parseRetryAfter } from '../rate-limit.js';
 
 export default function LoginScreen({ onLogin, notice }) {
   const [email, setEmail] = useState(import.meta.env.VITE_DEMO_EMAIL ?? '');
@@ -11,6 +12,20 @@ export default function LoginScreen({ onLogin, notice }) {
   useFocusFirstInvalid(fieldErrors, formRef, focusRequestedRef);
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [cooldownUntil, setCooldownUntil] = useState(0);
+  const [cooldownSeconds, setCooldownSeconds] = useState(0);
+
+  useEffect(() => {
+    if (!cooldownUntil) return undefined;
+    const timer = setTimeout(() => {
+      setCooldownUntil(0);
+      setCooldownSeconds(0);
+    }, Math.max(0, cooldownUntil - Date.now()));
+    return () => clearTimeout(timer);
+  }, [cooldownUntil]);
+
+  const rateLimitMessage = cooldownSeconds > 0 ? formatRateLimitMessage(cooldownSeconds) : '';
+  const alertMessage = rateLimitMessage || formError;
 
   function clearFieldError(name) {
     setFieldErrors((previous) => {
@@ -24,7 +39,7 @@ export default function LoginScreen({ onLogin, notice }) {
 
   async function handleSubmit(event) {
     event.preventDefault();
-    if (submitting) return;
+    if (submitting || (cooldownUntil && Date.now() < cooldownUntil)) return;
 
     const nextErrors = {};
     if (!email.trim()) nextErrors.email = 'Email wajib diisi';
@@ -42,7 +57,13 @@ export default function LoginScreen({ onLogin, notice }) {
       if (error instanceof NetworkError) {
         setFormError('Tidak dapat terhubung ke server. Pastikan backend berjalan di port 3000.');
       } else if (error instanceof ApiError) {
-        if (error.status === 401) {
+        if (error.status === 429) {
+          const seconds = parseRetryAfter(error.retryAfter);
+          setCooldownUntil(Date.now() + seconds * 1000);
+          setCooldownSeconds(seconds);
+          setFieldErrors({});
+          setFormError('');
+        } else if (error.status === 401) {
           setFormError('Email atau password salah.');
         } else if (error.fields) {
           focusRequestedRef.current = true;
@@ -75,9 +96,9 @@ export default function LoginScreen({ onLogin, notice }) {
               {notice}
             </div>
           )}
-          {formError && (
+          {alertMessage && (
             <div className="form-alert" role="alert">
-              {formError}
+              {alertMessage}
             </div>
           )}
 
@@ -124,7 +145,7 @@ export default function LoginScreen({ onLogin, notice }) {
               )}
             </div>
 
-            <button className="btn-primary" type="submit" disabled={submitting}>
+            <button className="btn-primary" type="submit" disabled={submitting || cooldownSeconds > 0}>
               {submitting && <span className="spinner" aria-hidden="true" />}
               {submitting ? 'Memeriksa…' : 'Masuk'}
             </button>

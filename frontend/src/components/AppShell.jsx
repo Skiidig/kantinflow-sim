@@ -168,7 +168,7 @@ export default function AppShell({ session, currentPath, onNavigate, onLogout, c
           <button
             type="button"
             className="btn-sidebar-logout"
-            onClick={() => onLogout('Anda sudah keluar.')}
+            onClick={() => onLogout()}
           >
             <Icon name="logout" size={16} />
             <span>Keluar</span>

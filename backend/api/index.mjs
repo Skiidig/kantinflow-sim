@@ -1,4 +1,5 @@
 import { MongoClient } from 'mongodb';
+import { ApiError } from '../api-error.mjs';
 import { createApp } from '../app.mjs';
 import { assertTransactionSupport, prepareDatabase } from '../db-indexes.mjs';
 import { parseTrustProxy, resolveRateLimitConfig } from '../lib/trust-proxy.mjs';
@@ -62,7 +63,11 @@ export default async function handler(req, res) {
   try {
     app = await getApp();
   } catch (err) {
-    // Kegagalan koneksi atau bukan replica set tidak boleh terlihat sebagai health hijau.
+    // Kegagalan koneksi, indeks, atau kesiapan transaksi tidak boleh terlihat
+    // sebagai health hijau. Pertahankan kode domain yang sudah jelas.
+    if (err instanceof ApiError) {
+      return res.status(err.status).json({ error: { code: err.code } });
+    }
     const code = err?.code === 'TRANSACTIONS_UNAVAILABLE'
       ? 'TRANSACTIONS_UNAVAILABLE'
       : err?.code === 'MONGODB_UNAVAILABLE' ? 'MONGODB_UNAVAILABLE' : 'SERVICE_UNAVAILABLE';
