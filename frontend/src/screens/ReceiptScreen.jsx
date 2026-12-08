@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useFocusFirstInvalid } from '../a11y.js';
 import { ApiError, NetworkError, getItems, saveReceipt } from '../api.js';
 import { addDaysToCalendarDate, buildBatchCodePreview, getOperationalDateString } from '../format.js';
 import { resolveIdempotencyKey } from '../idempotency.js';
@@ -42,6 +43,9 @@ export default function ReceiptScreen({ session, onLogout, onToast }) {
   const pendingKeyRef = useRef(null);
   const inFlightRef = useRef(false);
   const quantityRef = useRef(null);
+  const formRef = useRef(null);
+  const focusRequestedRef = useRef(false);
+  useFocusFirstInvalid(fieldErrors, formRef, focusRequestedRef);
 
   const loadActiveItems = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setItemsLoading(true);
@@ -102,6 +106,7 @@ export default function ReceiptScreen({ session, onLogout, onToast }) {
     event.preventDefault();
     if (submitting || inFlightRef.current) return;
     if (!selectedItem) {
+      focusRequestedRef.current = true;
       setFieldErrors({ itemId: 'Pilih barang yang valid' });
       return;
     }
@@ -172,6 +177,7 @@ export default function ReceiptScreen({ session, onLogout, onToast }) {
         }
 
         if (error.status === 400 && error.fields) {
+          focusRequestedRef.current = true;
           setFieldErrors(error.fields);
           const unmapped = Object.keys(error.fields).filter((name) => !formFieldNames.includes(name));
           if (unmapped.length) setFormError('Periksa kembali isian penerimaan.');
@@ -233,7 +239,7 @@ export default function ReceiptScreen({ session, onLogout, onToast }) {
           {formError && <div className="form-alert" role="alert">{formError}</div>}
           {formNotice && <div className="notice notice--info" role="status">{formNotice}</div>}
 
-          <form className="receipt-form" onSubmit={handleSubmit} noValidate>
+          <form ref={formRef} className="receipt-form" onSubmit={handleSubmit} noValidate>
             <div className="field field--full">
               <label htmlFor="item">Barang</label>
               <select
@@ -243,6 +249,10 @@ export default function ReceiptScreen({ session, onLogout, onToast }) {
                 disabled={itemsLoading || items.length === 0}
                 onChange={(event) => updateField('itemId', event.target.value)}
                 aria-invalid={Boolean(fieldErrors.itemId)}
+                aria-describedby={[
+                  selectedItem ? 'item-hint' : null,
+                  fieldErrors.itemId ? 'item-id-error' : null,
+                ].filter(Boolean).join(' ') || undefined}
               >
                 {itemsLoading ? (
                   <option value="">Memuat daftar barang aktif…</option>
@@ -256,9 +266,9 @@ export default function ReceiptScreen({ session, onLogout, onToast }) {
                   ))
                 )}
               </select>
-              {fieldErrors.itemId && <p className="field-error">{fieldErrors.itemId}</p>}
+              {fieldErrors.itemId && <p className="field-error" id="item-id-error">{fieldErrors.itemId}</p>}
               {selectedItem && (
-                <p className="field-hint">
+                <p className="field-hint" id="item-hint">
                   Stok saat ini: <strong>{selectedItem.usableStock} {selectedItem.baseUnit}</strong> layak
                   {' · '}
                   {selectedItem.physicalStock} {selectedItem.baseUnit} fisik

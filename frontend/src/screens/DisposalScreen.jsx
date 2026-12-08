@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { disposalBatchErrorTarget, useFocusFirstInvalid } from '../a11y.js';
 import { ApiError, NetworkError, getItemBatches, getItems, recordDisposal } from '../api.js';
 import { formatDateId, getBatchStatusMeta } from '../format.js';
 import { resolveIdempotencyKey } from '../idempotency.js';
@@ -35,6 +36,9 @@ export default function DisposalScreen({ session, onToast }) {
 
   const pendingKeyRef = useRef(null);
   const inFlightRef = useRef(false);
+  const formRef = useRef(null);
+  const focusRequestedRef = useRef(false);
+  useFocusFirstInvalid(fieldErrors, formRef, focusRequestedRef);
 
   const loadItems = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setItemsLoading(true);
@@ -102,11 +106,13 @@ export default function DisposalScreen({ session, onToast }) {
   const selectedBatch = batches.find((batch) => batch.id === selectedBatchId) ?? null;
   const unit = selectedItem?.baseUnit ?? 'satuan';
   const quantityScale = selectedItem?.quantityScale ?? 0;
+  const batchErrorTarget = disposalBatchErrorTarget(fieldErrors, batches.length > 0);
 
   async function handleSubmit(event) {
     event.preventDefault();
     if (submitting || inFlightRef.current) return;
     if (!selectedBatch) {
+      focusRequestedRef.current = true;
       setFieldErrors({ batchId: 'Pilih batch yang memiliki sisa stok' });
       return;
     }
@@ -152,9 +158,11 @@ export default function DisposalScreen({ session, onToast }) {
       } else if (err instanceof ApiError) {
         if (err.status < 500) pendingKeyRef.current = null;
         if (err.status === 400 && err.fields) {
+          focusRequestedRef.current = true;
           setFieldErrors(err.fields);
         } else if (err.code === 'INSUFFICIENT_BATCH_STOCK') {
           const message = `Jumlah melebihi sisa stok batch ${selectedBatch.batchCode} (${selectedBatch.remainingQuantity} ${unit}).`;
+          focusRequestedRef.current = true;
           setFieldErrors({ quantity: message });
           setFormError(message);
           onToast?.({ type: 'error', title: 'Melebihi sisa batch', message });
@@ -198,7 +206,7 @@ export default function DisposalScreen({ session, onToast }) {
             {itemsError && <div className="form-alert" role="alert">{itemsError}</div>}
             {formError && <div className="form-alert" role="alert">{formError}</div>}
 
-            <form className="stack-form" onSubmit={handleSubmit} noValidate>
+            <form ref={formRef} className="stack-form" onSubmit={handleSubmit} noValidate>
               <div className="field">
                 <label htmlFor="disposal-item">Barang</label>
                 <select
@@ -211,6 +219,11 @@ export default function DisposalScreen({ session, onToast }) {
                     setFormError('');
                     pendingKeyRef.current = null;
                   }}
+                  aria-invalid={Boolean(fieldErrors.itemId || batchErrorTarget === 'disposal-item')}
+                  aria-describedby={[
+                    fieldErrors.itemId ? 'disposal-item-error' : null,
+                    batchErrorTarget === 'disposal-item' ? 'disposal-batch-error' : null,
+                  ].filter(Boolean).join(' ') || undefined}
                 >
                   {itemsLoading ? (
                     <option value="">Memuat daftar barang…</option>
@@ -224,10 +237,11 @@ export default function DisposalScreen({ session, onToast }) {
                     ))
                   )}
                 </select>
+                {fieldErrors.itemId && <p className="field-error" id="disposal-item-error">{fieldErrors.itemId}</p>}
               </div>
 
               <div className="field">
-                <label>Pilih batch yang akan dibuang</label>
+                <label id="disposal-batch-label">Pilih batch yang akan dibuang</label>
                 {batchLoading ? (
                   <div className="loading-panel loading-panel--compact" role="status">
                     <span className="spinner spinner--dark" aria-hidden="true" />
@@ -236,7 +250,14 @@ export default function DisposalScreen({ session, onToast }) {
                 ) : batches.length === 0 ? (
                   <p className="field-hint">Barang ini tidak memiliki batch dengan sisa stok.</p>
                 ) : (
-                  <div className="batch-picker-list" role="radiogroup" aria-label="Daftar batch tersisa">
+                  <div
+                    className="batch-picker-list"
+                    role="radiogroup"
+                    aria-labelledby="disposal-batch-label"
+                    aria-invalid={batchErrorTarget === 'disposal-batch'}
+                    aria-describedby={batchErrorTarget === 'disposal-batch' ? 'disposal-batch-error' : undefined}
+                    tabIndex={-1}
+                  >
                     {batches.map((batch) => {
                       const statusMeta = getBatchStatusMeta(batch.status);
                       const checked = batch.id === selectedBatchId;
@@ -273,7 +294,7 @@ export default function DisposalScreen({ session, onToast }) {
                     })}
                   </div>
                 )}
-                {fieldErrors.batchId && <p className="field-error">{fieldErrors.batchId}</p>}
+                {fieldErrors.batchId && <p className="field-error" id="disposal-batch-error">{fieldErrors.batchId}</p>}
               </div>
 
               <div className="field">
@@ -308,10 +329,11 @@ export default function DisposalScreen({ session, onToast }) {
                     }}
                     placeholder="0"
                     aria-invalid={Boolean(fieldErrors.quantity)}
+                    aria-describedby={fieldErrors.quantity ? 'disposal-qty-error' : undefined}
                   />
                   <span>{unit}</span>
                 </div>
-                {fieldErrors.quantity && <p className="field-error">{fieldErrors.quantity}</p>}
+                {fieldErrors.quantity && <p className="field-error" id="disposal-qty-error">{fieldErrors.quantity}</p>}
               </div>
 
               <div className="field">
@@ -344,8 +366,9 @@ export default function DisposalScreen({ session, onToast }) {
                   placeholder="Tulis alasan pembuangan (wajib diisi)"
                   maxLength={300}
                   aria-invalid={Boolean(fieldErrors.reason)}
+                  aria-describedby={fieldErrors.reason ? 'disposal-reason-error' : undefined}
                 />
-                {fieldErrors.reason && <p className="field-error">{fieldErrors.reason}</p>}
+                {fieldErrors.reason && <p className="field-error" id="disposal-reason-error">{fieldErrors.reason}</p>}
               </div>
 
               <button

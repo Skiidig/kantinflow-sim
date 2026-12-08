@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useFocusFirstInvalid } from '../a11y.js';
 import {
   ApiError,
   NetworkError,
@@ -10,6 +11,7 @@ import {
 } from '../api.js';
 import { formatDateId, formatRupiah, getBatchStatusMeta } from '../format.js';
 import Icon from '../components/Icon.jsx';
+import Modal from '../components/Modal.jsx';
 
 const EMPTY_FORM = {
   code: '',
@@ -69,6 +71,9 @@ export default function ItemsScreen({
   const [batchData, setBatchData] = useState(null);
   const [batchLoading, setBatchLoading] = useState(false);
   const [batchError, setBatchError] = useState('');
+  const formRef = useRef(null);
+  const focusRequestedRef = useRef(false);
+  useFocusFirstInvalid(fieldErrors, formRef, focusRequestedRef);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -224,7 +229,10 @@ export default function ItemsScreen({
       if (err instanceof NetworkError) {
         setFormError('Tidak dapat terhubung ke server.');
       } else if (err instanceof ApiError) {
-        if (err.fields) setFieldErrors(err.fields);
+        if (err.fields) {
+          focusRequestedRef.current = true;
+          setFieldErrors(err.fields);
+        }
         if (err.code === 'ITEM_CODE_EXISTS') {
           setFormError('Kode barang sudah digunakan oleh barang lain.');
         } else if (err.status === 403) {
@@ -406,18 +414,19 @@ export default function ItemsScreen({
           </div>
         ) : (
           <>
-            <div className="table-wrap">
+            <div className="table-wrap" role="region" aria-label="Daftar barang" tabIndex={0}>
               <table className="data-table">
+                <caption className="sr-only">Daftar barang, stok layak, stok fisik, dan status</caption>
                 <thead>
                   <tr>
-                    <th>Kode</th>
-                    <th>Nama Barang</th>
-                    <th>Satuan</th>
-                    <th>Stok Layak</th>
-                    <th>Stok Fisik</th>
-                    <th>Min. Stok</th>
-                    <th>Status</th>
-                    <th className="col-actions">Aksi</th>
+                    <th scope="col">Kode</th>
+                    <th scope="col">Nama Barang</th>
+                    <th scope="col">Satuan</th>
+                    <th scope="col">Stok Layak</th>
+                    <th scope="col">Stok Fisik</th>
+                    <th scope="col">Min. Stok</th>
+                    <th scope="col">Status</th>
+                    <th className="col-actions" scope="col">Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -536,14 +545,7 @@ export default function ItemsScreen({
 
       {/* Modal Tambah / Ubah Barang (Admin) */}
       {modalMode && (
-        <div className="modal-backdrop" role="presentation" onClick={closeFormModal}>
-          <div
-            className="modal-card"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="item-modal-title"
-            onClick={(event) => event.stopPropagation()}
-          >
+        <Modal labelledBy="item-modal-title" onClose={closeFormModal}>
             <div className="modal-header">
               <div>
                 <h2 id="item-modal-title">
@@ -565,18 +567,20 @@ export default function ItemsScreen({
 
             {formError && <div className="form-alert" role="alert">{formError}</div>}
 
-            <form className="modal-form" onSubmit={handleSaveItem} noValidate>
+            <form ref={formRef} className="modal-form" onSubmit={handleSaveItem} noValidate>
               <div className="field">
                 <label htmlFor="item-code">Kode Barang</label>
                 <input
                   id="item-code"
                   type="text"
+                  data-modal-initial-focus
                   value={form.code}
                   onChange={(event) => updateFormField('code', event.target.value)}
                   placeholder="Contoh: SUSU-KOTAK"
                   aria-invalid={Boolean(fieldErrors.code)}
+                  aria-describedby={fieldErrors.code ? 'item-code-error' : undefined}
                 />
-                {fieldErrors.code && <p className="field-error">{fieldErrors.code}</p>}
+                {fieldErrors.code && <p className="field-error" id="item-code-error">{fieldErrors.code}</p>}
               </div>
 
               <div className="field">
@@ -588,8 +592,9 @@ export default function ItemsScreen({
                   onChange={(event) => updateFormField('baseUnit', event.target.value)}
                   placeholder="kotak, kg, liter, bungkus"
                   aria-invalid={Boolean(fieldErrors.baseUnit)}
+                  aria-describedby={fieldErrors.baseUnit ? 'item-unit-error' : undefined}
                 />
-                {fieldErrors.baseUnit && <p className="field-error">{fieldErrors.baseUnit}</p>}
+                {fieldErrors.baseUnit && <p className="field-error" id="item-unit-error">{fieldErrors.baseUnit}</p>}
               </div>
 
               <div className="field field--full">
@@ -601,8 +606,9 @@ export default function ItemsScreen({
                   onChange={(event) => updateFormField('name', event.target.value)}
                   placeholder="Contoh: Susu Kotak Full Cream 250ml"
                   aria-invalid={Boolean(fieldErrors.name)}
+                  aria-describedby={fieldErrors.name ? 'item-name-error' : undefined}
                 />
-                {fieldErrors.name && <p className="field-error">{fieldErrors.name}</p>}
+                {fieldErrors.name && <p className="field-error" id="item-name-error">{fieldErrors.name}</p>}
               </div>
 
               <div className="field">
@@ -615,8 +621,9 @@ export default function ItemsScreen({
                   value={form.minimumStock}
                   onChange={(event) => updateFormField('minimumStock', event.target.value)}
                   aria-invalid={Boolean(fieldErrors.minimumStock)}
+                  aria-describedby={fieldErrors.minimumStock ? 'item-min-error' : undefined}
                 />
-                {fieldErrors.minimumStock && <p className="field-error">{fieldErrors.minimumStock}</p>}
+                {fieldErrors.minimumStock && <p className="field-error" id="item-min-error">{fieldErrors.minimumStock}</p>}
               </div>
 
               <div className="field">
@@ -625,13 +632,15 @@ export default function ItemsScreen({
                   id="item-scale"
                   value={form.quantityScale}
                   onChange={(event) => updateFormField('quantityScale', Number(event.target.value))}
+                  aria-invalid={Boolean(fieldErrors.quantityScale)}
+                  aria-describedby={fieldErrors.quantityScale ? 'item-scale-error' : undefined}
                 >
                   <option value={0}>0 — Bilangan bulat (kotak, pcs)</option>
                   <option value={1}>1 — 1 angka desimal (0.5)</option>
                   <option value={2}>2 — 2 angka desimal (0.25 kg)</option>
                   <option value={3}>3 — 3 angka desimal (0.125 kg)</option>
                 </select>
-                {fieldErrors.quantityScale && <p className="field-error">{fieldErrors.quantityScale}</p>}
+                {fieldErrors.quantityScale && <p className="field-error" id="item-scale-error">{fieldErrors.quantityScale}</p>}
               </div>
 
               <div className="modal-actions field--full">
@@ -644,20 +653,16 @@ export default function ItemsScreen({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* Modal Konfirmasi Hapus / Arsip (Admin) */}
       {confirmItem && (
-        <div className="modal-backdrop" role="presentation" onClick={() => !deleting && setConfirmItem(null)}>
-          <div
-            className="modal-card modal-card--sm"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="confirm-delete-title"
-            onClick={(event) => event.stopPropagation()}
-          >
+        <Modal
+          className="modal-card--sm"
+          labelledBy="confirm-delete-title"
+          onClose={() => !deleting && setConfirmItem(null)}
+        >
             <div className="modal-header">
               <div>
                 <h2 id="confirm-delete-title">Hapus atau Arsipkan Barang?</h2>
@@ -686,6 +691,7 @@ export default function ItemsScreen({
               <button
                 type="button"
                 className="btn-secondary"
+                data-modal-initial-focus
                 onClick={() => setConfirmItem(null)}
                 disabled={deleting}
               >
@@ -701,20 +707,16 @@ export default function ItemsScreen({
                 {deleting ? 'Memproses…' : 'Lanjutkan'}
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* Modal Detail Batch Barang */}
       {batchItemId && (
-        <div className="modal-backdrop" role="presentation" onClick={() => setBatchItemId(null)}>
-          <div
-            className="modal-card modal-card--lg"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="batch-modal-title"
-            onClick={(event) => event.stopPropagation()}
-          >
+        <Modal
+          className="modal-card--lg"
+          labelledBy="batch-modal-title"
+          onClose={() => setBatchItemId(null)}
+        >
             <div className="modal-header">
               <div>
                 <h2 id="batch-modal-title">
@@ -725,6 +727,7 @@ export default function ItemsScreen({
               <button
                 type="button"
                 className="modal-close"
+                data-modal-initial-focus
                 onClick={() => setBatchItemId(null)}
                 aria-label="Tutup detail batch"
               >
@@ -770,17 +773,18 @@ export default function ItemsScreen({
                 <p>Catat penerimaan di menu Stok Masuk untuk menambahkan batch baru.</p>
               </div>
             ) : (
-              <div className="table-wrap">
+              <div className="table-wrap" role="region" aria-label="Daftar batch barang" tabIndex={0}>
                 <table className="data-table">
+                  <caption className="sr-only">Daftar batch dengan urutan FEFO</caption>
                   <thead>
                     <tr>
-                      <th>Kode Batch</th>
-                      <th>Tgl Masuk</th>
-                      <th>Kedaluwarsa</th>
-                      <th>Awal</th>
-                      <th>Sisa</th>
-                      {isAdmin && <th>Harga Beli</th>}
-                      <th>Status</th>
+                      <th scope="col">Kode Batch</th>
+                      <th scope="col">Tgl Masuk</th>
+                      <th scope="col">Kedaluwarsa</th>
+                      <th scope="col">Awal</th>
+                      <th scope="col">Sisa</th>
+                      {isAdmin && <th scope="col">Harga Beli</th>}
+                      <th scope="col">Status</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -809,8 +813,7 @@ export default function ItemsScreen({
                 </table>
               </div>
             )}
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

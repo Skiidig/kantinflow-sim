@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useFocusFirstInvalid } from '../a11y.js';
 import { ApiError, NetworkError, createUser, getUsers, updateUser } from '../api.js';
 import { formatDateTimeId, getRoleLabel } from '../format.js';
 import Icon from '../components/Icon.jsx';
@@ -21,6 +22,9 @@ export default function UsersScreen({ session, onToast }) {
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const formRef = useRef(null);
+  const focusRequestedRef = useRef(false);
+  useFocusFirstInvalid(fieldErrors, formRef, focusRequestedRef);
   const [togglingId, setTogglingId] = useState(null);
 
   const loadUsers = useCallback(async () => {
@@ -91,7 +95,10 @@ export default function UsersScreen({ session, onToast }) {
       if (err instanceof NetworkError) {
         setFormError('Tidak dapat terhubung ke server.');
       } else if (err instanceof ApiError) {
-        if (err.fields) setFieldErrors(err.fields);
+        if (err.fields) {
+          focusRequestedRef.current = true;
+          setFieldErrors(err.fields);
+        }
         if (err.code === 'EMAIL_EXISTS') {
           setFormError('Email tersebut sudah terdaftar.');
         } else if (!err.fields) {
@@ -153,7 +160,7 @@ export default function UsersScreen({ session, onToast }) {
 
           {formError && <div className="form-alert" role="alert">{formError}</div>}
 
-          <form className="stack-form" onSubmit={handleCreateUser} noValidate>
+          <form ref={formRef} className="stack-form" onSubmit={handleCreateUser} noValidate>
             <div className="field">
               <label htmlFor="user-name">Nama Lengkap</label>
               <input
@@ -163,8 +170,9 @@ export default function UsersScreen({ session, onToast }) {
                 onChange={(event) => updateField('name', event.target.value)}
                 placeholder="Contoh: Siti Rahayu"
                 aria-invalid={Boolean(fieldErrors.name)}
+                aria-describedby={fieldErrors.name ? 'user-name-error' : undefined}
               />
-              {fieldErrors.name && <p className="field-error">{fieldErrors.name}</p>}
+              {fieldErrors.name && <p className="field-error" id="user-name-error">{fieldErrors.name}</p>}
             </div>
 
             <div className="field">
@@ -176,8 +184,9 @@ export default function UsersScreen({ session, onToast }) {
                 onChange={(event) => updateField('email', event.target.value)}
                 placeholder="petugas@kantinflow.local"
                 aria-invalid={Boolean(fieldErrors.email)}
+                aria-describedby={fieldErrors.email ? 'user-email-error' : undefined}
               />
-              {fieldErrors.email && <p className="field-error">{fieldErrors.email}</p>}
+              {fieldErrors.email && <p className="field-error" id="user-email-error">{fieldErrors.email}</p>}
             </div>
 
             <div className="field">
@@ -190,8 +199,9 @@ export default function UsersScreen({ session, onToast }) {
                 onChange={(event) => updateField('password', event.target.value)}
                 placeholder="Minimal 6 karakter"
                 aria-invalid={Boolean(fieldErrors.password)}
+                aria-describedby={fieldErrors.password ? 'user-password-error' : undefined}
               />
-              {fieldErrors.password && <p className="field-error">{fieldErrors.password}</p>}
+              {fieldErrors.password && <p className="field-error" id="user-password-error">{fieldErrors.password}</p>}
             </div>
 
             <div className="field">
@@ -200,11 +210,13 @@ export default function UsersScreen({ session, onToast }) {
                 id="user-role"
                 value={form.role}
                 onChange={(event) => updateField('role', event.target.value)}
+                aria-invalid={Boolean(fieldErrors.role)}
+                aria-describedby={fieldErrors.role ? 'user-role-error' : undefined}
               >
                 <option value="petugas">Petugas (Operasional Stok)</option>
                 <option value="admin">Admin (Akses Penuh)</option>
               </select>
-              {fieldErrors.role && <p className="field-error">{fieldErrors.role}</p>}
+              {fieldErrors.role && <p className="field-error" id="user-role-error">{fieldErrors.role}</p>}
             </div>
 
             <button type="submit" className="btn-primary" disabled={submitting}>
@@ -260,15 +272,16 @@ export default function UsersScreen({ session, onToast }) {
               <p>Tambahkan akun petugas baru melalui formulir di samping.</p>
             </div>
           ) : (
-            <div className="table-wrap">
+            <div className="table-wrap" role="region" aria-label="Daftar akun petugas" tabIndex={0}>
               <table className="data-table">
+                <caption className="sr-only">Daftar akun petugas, peran, status, dan tanggal dibuat</caption>
                 <thead>
                   <tr>
-                    <th>Pengguna</th>
-                    <th>Peran</th>
-                    <th>Status</th>
-                    <th>Dibuat</th>
-                    <th className="col-actions">Aksi</th>
+                    <th scope="col">Pengguna</th>
+                    <th scope="col">Peran</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Dibuat</th>
+                    <th className="col-actions" scope="col">Aksi</th>
                   </tr>
                 </thead>
                 <tbody>

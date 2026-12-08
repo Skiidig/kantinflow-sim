@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useFocusFirstInvalid } from '../a11y.js';
 import { ApiError, NetworkError, getItemBatches, getItems, recordUsage } from '../api.js';
 import { formatDateId, getBatchStatusMeta } from '../format.js';
 import { resolveIdempotencyKey } from '../idempotency.js';
@@ -27,6 +28,9 @@ export default function UsageScreen({ session, onToast }) {
 
   const pendingKeyRef = useRef(null);
   const inFlightRef = useRef(false);
+  const formRef = useRef(null);
+  const focusRequestedRef = useRef(false);
+  useFocusFirstInvalid(fieldErrors, formRef, focusRequestedRef);
 
   const loadItems = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setItemsLoading(true);
@@ -138,6 +142,7 @@ export default function UsageScreen({ session, onToast }) {
       } else if (err instanceof ApiError) {
         if (err.status < 500) pendingKeyRef.current = null;
         if (err.status === 400 && err.fields) {
+          focusRequestedRef.current = true;
           setFieldErrors(err.fields);
         } else if (err.code === 'INSUFFICIENT_USABLE_STOCK') {
           const message = `Stok layak tidak mencukupi (tersedia ${usableStock} ${unit}). Permintaan ditolak dan saldo seluruh batch tetap utuh.`;
@@ -183,7 +188,7 @@ export default function UsageScreen({ session, onToast }) {
             {itemsError && <div className="form-alert" role="alert">{itemsError}</div>}
             {formError && <div className="form-alert" role="alert">{formError}</div>}
 
-            <form className="stack-form" onSubmit={handleSubmit} noValidate>
+            <form ref={formRef} className="stack-form" onSubmit={handleSubmit} noValidate>
               <div className="field">
                 <label htmlFor="usage-item">Barang</label>
                 <select
@@ -196,6 +201,8 @@ export default function UsageScreen({ session, onToast }) {
                     setFormError('');
                     pendingKeyRef.current = null;
                   }}
+                  aria-invalid={Boolean(fieldErrors.itemId)}
+                  aria-describedby={fieldErrors.itemId ? 'usage-item-error' : undefined}
                 >
                   {itemsLoading ? (
                     <option value="">Memuat daftar barang…</option>
@@ -209,6 +216,7 @@ export default function UsageScreen({ session, onToast }) {
                     ))
                   )}
                 </select>
+                {fieldErrors.itemId && <p className="field-error" id="usage-item-error">{fieldErrors.itemId}</p>}
                 {selectedItem && (
                   <p className="field-hint">
                     Stok layak tersedia: <strong>{usableStock} {unit}</strong> · Total fisik: {physicalStock} {unit}
@@ -234,10 +242,11 @@ export default function UsageScreen({ session, onToast }) {
                     }}
                     placeholder="0"
                     aria-invalid={Boolean(fieldErrors.quantity)}
+                    aria-describedby={fieldErrors.quantity ? 'usage-qty-error' : undefined}
                   />
                   <span>{unit}</span>
                 </div>
-                {fieldErrors.quantity && <p className="field-error">{fieldErrors.quantity}</p>}
+                {fieldErrors.quantity && <p className="field-error" id="usage-qty-error">{fieldErrors.quantity}</p>}
               </div>
 
               <div className="field">
@@ -249,8 +258,10 @@ export default function UsageScreen({ session, onToast }) {
                   onChange={(event) => setNote(event.target.value)}
                   placeholder="Contoh: Penyajian jam istirahat sesi 1"
                   maxLength={500}
+                  aria-invalid={Boolean(fieldErrors.note)}
+                  aria-describedby={fieldErrors.note ? 'usage-note-error' : undefined}
                 />
-                {fieldErrors.note && <p className="field-error">{fieldErrors.note}</p>}
+                {fieldErrors.note && <p className="field-error" id="usage-note-error">{fieldErrors.note}</p>}
               </div>
 
               <button

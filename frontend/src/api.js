@@ -1,3 +1,5 @@
+import { LOGOUT_ENDPOINT } from './logout.js';
+
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/u, '');
 
 let activeToken = null;
@@ -91,6 +93,16 @@ export async function login(email, password) {
     skipAuthRedirect: true,
   });
   return payload.data;
+}
+
+export async function logout({ token } = {}) {
+  return request(LOGOUT_ENDPOINT, {
+    method: 'POST',
+    token,
+    // A 401/404 is handled by the caller; it must not trigger the global
+    // "session expired" redirect while the user is already logging out.
+    skipAuthRedirect: true,
+  });
 }
 
 // ---------- Users (Admin) ----------

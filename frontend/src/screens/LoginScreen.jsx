@@ -1,10 +1,14 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useFocusFirstInvalid } from '../a11y.js';
 import { ApiError, NetworkError, login } from '../api.js';
 
 export default function LoginScreen({ onLogin, notice }) {
   const [email, setEmail] = useState(import.meta.env.VITE_DEMO_EMAIL ?? '');
   const [password, setPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
+  const formRef = useRef(null);
+  const focusRequestedRef = useRef(false);
+  useFocusFirstInvalid(fieldErrors, formRef, focusRequestedRef);
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -25,6 +29,7 @@ export default function LoginScreen({ onLogin, notice }) {
     const nextErrors = {};
     if (!email.trim()) nextErrors.email = 'Email wajib diisi';
     if (!password) nextErrors.password = 'Password wajib diisi';
+    focusRequestedRef.current = Object.keys(nextErrors).length > 0;
     setFieldErrors(nextErrors);
     setFormError('');
     if (Object.keys(nextErrors).length) return;
@@ -40,6 +45,7 @@ export default function LoginScreen({ onLogin, notice }) {
         if (error.status === 401) {
           setFormError('Email atau password salah.');
         } else if (error.fields) {
+          focusRequestedRef.current = true;
           setFieldErrors(error.fields);
         } else {
           setFormError('Login belum berhasil. Periksa koneksi lalu coba lagi.');
@@ -61,7 +67,7 @@ export default function LoginScreen({ onLogin, notice }) {
         </div>
 
         <section className="login-card" aria-labelledby="login-title">
-          <h1 id="login-title">Masuk ke KantinFlow</h1>
+          <h1 id="login-title" tabIndex={-1}>Masuk ke KantinFlow</h1>
           <p className="lede">Gunakan akun admin atau petugas untuk mengelola stok kantin.</p>
 
           {notice && (
@@ -75,7 +81,7 @@ export default function LoginScreen({ onLogin, notice }) {
             </div>
           )}
 
-          <form className="login-form" onSubmit={handleSubmit} noValidate>
+          <form ref={formRef} className="login-form" onSubmit={handleSubmit} noValidate>
             <div className="field">
               <label htmlFor="email">Email</label>
               <input

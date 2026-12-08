@@ -192,6 +192,16 @@ code {
   outline-offset: 2px;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
 /* ==========================================================================
    Brand
    ========================================================================== */
@@ -1607,7 +1617,9 @@ code {
   content: "";
 }
 
-.empty-state strong {
+.empty-state strong,
+.empty-state-title {
+  margin: 0;
   color: var(--on-surface);
   font-size: 14px;
   font-weight: 600;
@@ -2431,11 +2443,13 @@ code {
 
 @media (max-width: 1023px) {
   .shell-sidebar {
+    visibility: hidden;
     transform: translateX(-100%);
     box-shadow: 12px 0 40px -20px rgba(24, 24, 27, 0.28);
   }
 
   .shell-sidebar--open {
+    visibility: visible;
     transform: translateX(0);
   }
 

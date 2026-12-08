@@ -156,17 +156,18 @@ export default function DashboardScreen({ session, onNavigate, onOpenItemBatches
                   <p>Seluruh barang aktif masih berada di atas batas minimum.</p>
                 </div>
               ) : (
-                <div className="table-wrap">
+                <div className="table-wrap" role="region" aria-label="Barang dengan stok menipis" tabIndex={0}>
                   <table className="data-table">
+                    <caption className="sr-only">Barang dengan stok menipis</caption>
                     <thead>
                       <tr>
-                        <th>Kode</th>
-                        <th>Nama Barang</th>
-                        <th>Stok Layak</th>
-                        <th>Stok Fisik</th>
-                        <th>Batas Min.</th>
-                        <th>Status</th>
-                        <th className="col-actions">Aksi</th>
+                        <th scope="col">Kode</th>
+                        <th scope="col">Nama Barang</th>
+                        <th scope="col">Stok Layak</th>
+                        <th scope="col">Stok Fisik</th>
+                        <th scope="col">Batas Min.</th>
+                        <th scope="col">Status</th>
+                        <th className="col-actions" scope="col">Aksi</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -220,16 +221,17 @@ export default function DashboardScreen({ session, onNavigate, onOpenItemBatches
                   <p>Belum ada batch yang jatuh tempo dalam {days} hari ke depan.</p>
                 </div>
               ) : (
-                <div className="table-wrap">
+                <div className="table-wrap" role="region" aria-label="Batch mendekati kedaluwarsa" tabIndex={0}>
                   <table className="data-table">
+                    <caption className="sr-only">Batch mendekati kedaluwarsa</caption>
                     <thead>
                       <tr>
-                        <th>Kode Batch</th>
-                        <th>Barang</th>
-                        <th>Kedaluwarsa</th>
-                        <th>Sisa Stok</th>
-                        {isAdmin && <th>Harga Beli</th>}
-                        <th>Peringatan</th>
+                        <th scope="col">Kode Batch</th>
+                        <th scope="col">Barang</th>
+                        <th scope="col">Kedaluwarsa</th>
+                        <th scope="col">Sisa Stok</th>
+                        {isAdmin && <th scope="col">Harga Beli</th>}
+                        <th scope="col">Peringatan</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -279,16 +281,17 @@ export default function DashboardScreen({ session, onNavigate, onOpenItemBatches
                   <p>Tidak ada batch lewat kedaluwarsa yang masih menyisakan stok fisik.</p>
                 </div>
               ) : (
-                <div className="table-wrap">
+                <div className="table-wrap" role="region" aria-label="Batch kedaluwarsa masih bersisa" tabIndex={0}>
                   <table className="data-table">
+                    <caption className="sr-only">Batch kedaluwarsa masih bersisa</caption>
                     <thead>
                       <tr>
-                        <th>Kode Batch</th>
-                        <th>Barang</th>
-                        <th>Kedaluwarsa</th>
-                        <th>Sisa Fisik</th>
-                        {isAdmin && <th>Harga Beli</th>}
-                        <th>Status</th>
+                        <th scope="col">Kode Batch</th>
+                        <th scope="col">Barang</th>
+                        <th scope="col">Kedaluwarsa</th>
+                        <th scope="col">Sisa Fisik</th>
+                        {isAdmin && <th scope="col">Harga Beli</th>}
+                        <th scope="col">Status</th>
                       </tr>
                     </thead>
                     <tbody>

@@ -1,31 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getRoleLabel } from '../format.js';
+import { NAV_GROUPS } from '../navigation.js';
 import Icon from './Icon.jsx';
-
-export const NAV_GROUPS = [
-  {
-    label: 'Operasional',
-    items: [
-      { path: '/dashboard', label: 'Dashboard', shortLabel: 'Beranda', icon: 'dashboard' },
-      { path: '/items', label: 'Barang & Batch', shortLabel: 'Barang', icon: 'items' },
-      { path: '/receipts', label: 'Stok Masuk', shortLabel: 'Masuk', icon: 'receipts' },
-      { path: '/usages', label: 'Pemakaian FEFO', shortLabel: 'FEFO', icon: 'usages' },
-      { path: '/disposals', label: 'Pembuangan', shortLabel: 'Buang', icon: 'disposals' },
-      { path: '/transactions', label: 'Riwayat Stok', shortLabel: 'Riwayat', icon: 'transactions' },
-    ],
-  },
-  {
-    label: 'Administrasi',
-    adminOnly: true,
-    items: [
-      { path: '/users', label: 'Akun Petugas', shortLabel: 'Petugas', icon: 'users', adminOnly: true },
-      { path: '/reports/disposals', label: 'Laporan Biaya', shortLabel: 'Laporan', icon: 'reports', adminOnly: true },
-    ],
-  },
-];
 
 export default function AppShell({ session, currentPath, onNavigate, onLogout, children }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [isCompact, setIsCompact] = useState(
+    () => window.matchMedia('(max-width: 1023px)').matches,
+  );
+  const topbarMenuRef = useRef(null);
+  const bottomMenuRef = useRef(null);
+  const sidebarCloseRef = useRef(null);
+  const drawerTriggerRef = useRef(null);
+  const drawerOpenRef = useRef(false);
   const isAdmin = session.user.role === 'admin';
   const roleLabel = getRoleLabel(session.user.role);
   const initials = (session.user.name ?? roleLabel)
@@ -55,16 +42,56 @@ export default function AppShell({ session, currentPath, onNavigate, onLogout, c
   ];
 
   useEffect(() => {
+    drawerOpenRef.current = drawerOpen;
+  }, [drawerOpen]);
+
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 1023px)');
+    const onChange = (event) => {
+      setIsCompact(event.matches);
+      if (event.matches) return;
+      const wasOpen = drawerOpenRef.current;
+      setDrawerOpen(false);
+      if (wasOpen) {
+        // At desktop width both the close button and the menu toggle are
+        // display:none. Move focus to the visible main landmark instead of
+        // leaving it stranded on a hidden element.
+        drawerTriggerRef.current = null;
+        document.getElementById('main-content')?.focus({ preventScroll: true });
+      }
+    };
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+
+  const closeDrawer = useCallback(() => {
+    setDrawerOpen(false);
+    const trigger = drawerTriggerRef.current;
+    if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+    else topbarMenuRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  const openDrawer = useCallback((source) => {
+    drawerTriggerRef.current = source === 'bottom' ? bottomMenuRef.current : topbarMenuRef.current;
+    setDrawerOpen(true);
+  }, []);
+
+  useEffect(() => {
+    if (!drawerOpen || !isCompact) return;
+    sidebarCloseRef.current?.focus({ preventScroll: true });
+  }, [drawerOpen, isCompact]);
+
+  useEffect(() => {
     if (!drawerOpen) return undefined;
     function onKeyDown(event) {
-      if (event.key === 'Escape') setDrawerOpen(false);
+      if (event.key === 'Escape') closeDrawer();
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [drawerOpen]);
+  }, [drawerOpen, closeDrawer]);
 
   function handleSelect(path) {
-    setDrawerOpen(false);
+    closeDrawer();
     onNavigate(path);
   }
 
@@ -75,14 +102,17 @@ export default function AppShell({ session, currentPath, onNavigate, onLogout, c
       {drawerOpen && (
         <div
           className="drawer-backdrop"
-          onClick={() => setDrawerOpen(false)}
+          onClick={closeDrawer}
           aria-hidden="true"
         />
       )}
 
       <aside
+        id="main-navigation"
         className={`shell-sidebar${drawerOpen ? ' shell-sidebar--open' : ''}`}
         aria-label="Navigasi utama"
+        aria-hidden={isCompact && !drawerOpen ? true : undefined}
+        inert={isCompact && !drawerOpen ? true : undefined}
       >
         <div className="sidebar-top">
           <div className="brand-lockup">
@@ -90,9 +120,10 @@ export default function AppShell({ session, currentPath, onNavigate, onLogout, c
             <span className="brand-name">KantinFlow <em>SIM</em></span>
           </div>
           <button
+            ref={sidebarCloseRef}
             type="button"
             className="sidebar-close"
-            onClick={() => setDrawerOpen(false)}
+            onClick={closeDrawer}
             aria-label="Tutup menu"
           >
             <Icon name="close" size={18} />
@@ -148,11 +179,13 @@ export default function AppShell({ session, currentPath, onNavigate, onLogout, c
       <div className="shell-body">
         <header className="shell-topbar">
           <button
+            ref={topbarMenuRef}
             type="button"
             className="topbar-menu-btn"
-            onClick={() => setDrawerOpen(true)}
+            onClick={() => openDrawer('topbar')}
             aria-label="Buka menu navigasi"
             aria-expanded={drawerOpen}
+            aria-controls="main-navigation"
           >
             <Icon name="menu" size={20} />
           </button>
@@ -197,9 +230,13 @@ export default function AppShell({ session, currentPath, onNavigate, onLogout, c
           );
         })}
         <button
+          ref={bottomMenuRef}
           type="button"
           className="bottom-nav-btn"
-          onClick={() => setDrawerOpen(true)}
+          onClick={() => openDrawer('bottom')}
+          aria-label="Buka menu navigasi"
+          aria-expanded={drawerOpen}
+          aria-controls="main-navigation"
         >
           <Icon name="more" size={18} />
           <span>Menu</span>

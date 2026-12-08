@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { setAuthToken, setUnauthorizedHandler } from './api.js';
+import { logout, setAuthToken, setUnauthorizedHandler } from './api.js';
 import AppShell from './components/AppShell.jsx';
 import ToastContainer from './components/ToastContainer.jsx';
+import { logoutFailureMessage, logoutOutcome } from './logout.js';
+import { routeLabel } from './navigation.js';
 import DashboardScreen from './screens/DashboardScreen.jsx';
 import DisposalReportScreen from './screens/DisposalReportScreen.jsx';
 import DisposalScreen from './screens/DisposalScreen.jsx';
@@ -47,7 +49,7 @@ function ForbiddenScreen({ onBack }) {
       <section className="card panel-card">
         <div className="empty-state">
           <span className="badge badge--danger">403 · Akses Terbatas</span>
-          <strong>Halaman ini hanya tersedia untuk peran Admin.</strong>
+          <h1 className="empty-state-title">Halaman ini hanya tersedia untuk peran Admin.</h1>
           <p>Akun petugas hanya dapat mengakses menu operasional stok dan pemantauan.</p>
           <button type="button" className="btn-primary" onClick={onBack}>
             Kembali ke Dashboard
@@ -68,7 +70,11 @@ export default function App() {
   const [currentPath, setCurrentPath] = useState(() => normalizePath(window.location.pathname));
   const [pendingBatchItemId, setPendingBatchItemId] = useState(null);
   const [toasts, setToasts] = useState([]);
+  const [routeNotice, setRouteNotice] = useState('');
   const toastSeqRef = useRef(0);
+  const previousViewRef = useRef(null);
+  const sessionTokenRef = useRef(session?.token ?? null);
+  const loggingOutRef = useRef(false);
 
   const dismissToast = useCallback((id) => {
     setToasts((prev) => prev.filter((item) => item.id !== id));
@@ -91,23 +97,45 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
-  const handleLogout = useCallback((message = '') => {
+  const handleLogout = useCallback(async (message = '') => {
+    if (loggingOutRef.current) return;
+    loggingOutRef.current = true;
+
+    const token = sessionTokenRef.current;
+    // Clear local state first so no pending or subsequent action can reuse the
+    // token while the server-side revocation request is still in flight.
+    sessionTokenRef.current = null;
     try {
       sessionStorage.removeItem(SESSION_KEY);
     } catch {
       // Tidak ada yang perlu dibersihkan bila storage tidak tersedia.
     }
     setAuthToken(null);
-    setLoginNotice(message);
+    setLoginNotice(message || 'Anda sudah keluar.');
     setSession(null);
     if (window.location.pathname !== '/') {
       window.history.replaceState({}, '', '/');
     }
     setCurrentPath('/dashboard');
-  }, []);
+
+    try {
+      if (token) await logout({ token });
+    } catch (error) {
+      if (logoutOutcome(error) === 'failed') {
+        pushToast({
+          type: 'error',
+          title: 'Logout tidak lengkap',
+          message: logoutFailureMessage(),
+        });
+      }
+    } finally {
+      loggingOutRef.current = false;
+    }
+  }, [pushToast]);
 
   useEffect(() => {
-    setAuthToken(session?.token ?? null);
+    sessionTokenRef.current = session?.token ?? null;
+    setAuthToken(sessionTokenRef.current);
   }, [session]);
 
   useEffect(() => {
@@ -124,6 +152,23 @@ export default function App() {
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
+
+  useEffect(() => {
+    const view = session ? currentPath : '/masuk';
+    const previous = previousViewRef.current;
+    previousViewRef.current = view;
+    if (previous === null || previous === view) return;
+
+    const label = session && ADMIN_ONLY_PATHS.has(currentPath) && session.user.role !== 'admin'
+      ? 'Akses terbatas'
+      : routeLabel(currentPath);
+    setRouteNotice(session ? `Halaman ${label}` : 'Halaman masuk');
+
+    const target = session
+      ? document.getElementById('main-content')
+      : document.getElementById('login-title');
+    target?.focus?.({ preventScroll: true });
+  }, [currentPath, session]);
 
   function handleLogin(data) {
     const next = { token: data.token, user: data.user };
@@ -148,20 +193,13 @@ export default function App() {
     navigate('/items');
   }
 
-  if (!session) {
-    return (
-      <>
-        <LoginScreen onLogin={handleLogin} notice={loginNotice} />
-        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
-      </>
-    );
-  }
-
-  const isAdmin = session.user.role === 'admin';
-  const isForbidden = ADMIN_ONLY_PATHS.has(currentPath) && !isAdmin;
+  const isAdmin = Boolean(session) && session.user.role === 'admin';
+  const isForbidden = Boolean(session) && ADMIN_ONLY_PATHS.has(currentPath) && !isAdmin;
 
   let screen = null;
-  if (isForbidden) {
+  if (!session) {
+    screen = null;
+  } else if (isForbidden) {
     screen = <ForbiddenScreen onBack={() => navigate('/dashboard')} />;
   } else {
     switch (currentPath) {
@@ -217,14 +255,21 @@ export default function App() {
 
   return (
     <>
-      <AppShell
-        session={session}
-        currentPath={currentPath}
-        onNavigate={navigate}
-        onLogout={handleLogout}
-      >
-        {screen}
-      </AppShell>
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {routeNotice}
+      </div>
+      {!session ? (
+        <LoginScreen onLogin={handleLogin} notice={loginNotice} />
+      ) : (
+        <AppShell
+          session={session}
+          currentPath={currentPath}
+          onNavigate={navigate}
+          onLogout={handleLogout}
+        >
+          {screen}
+        </AppShell>
+      )}
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </>
   );
