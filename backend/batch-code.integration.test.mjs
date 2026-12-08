@@ -170,6 +170,32 @@ test('INT-02: an incompatible existing batchCode index fails closed', { skip: !T
   assert.equal(index.unique, undefined);
 });
 
+test('INT-02: a same-name unique index on the wrong key fails exact-spec verification', { skip: !TEST_MONGODB_URI }, async (t) => {
+  const client = new MongoClient(TEST_MONGODB_URI, { serverSelectionTimeoutMS: 6000 });
+  await client.connect();
+  const dbName = `kantinflow_test_batch_index_key_${randomBytes(6).toString('hex')}`;
+  const db = client.db(dbName);
+  t.after(async () => {
+    await db.dropDatabase();
+    await client.close();
+  });
+
+  const batches = db.collection('batches');
+  await batches.insertOne({ itemId: '507f1f77bcf86cd799439011', batchCode: 'KEY-1' });
+  // Same name and unique flag, but it does not constrain batchCode at all.
+  await batches.createIndex({ itemId: 1 }, { unique: true, name: 'batchCode_1' });
+
+  await assert.rejects(
+    prepareBatchCodeUniqueness(db),
+    (err) => err.code === 'BATCH_CODE_INDEX_INVALID' && err.status === 503,
+  );
+  await assert.rejects(
+    verifyBatchCodeUniqueness(db),
+    (err) => err.code === 'BATCH_CODE_INDEX_INVALID' && err.status === 503,
+  );
+  assert.equal(await batches.countDocuments({ batchCode: 'KEY-1' }), 1);
+});
+
 test('INT-02: serverless entrypoint surfaces duplicate preflight as 503 without rewriting data', { skip: !TEST_MONGODB_URI }, async (t) => {
   const client = new MongoClient(TEST_MONGODB_URI, { serverSelectionTimeoutMS: 6000 });
   await client.connect();

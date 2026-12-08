@@ -77,12 +77,12 @@ test('F-02: trust proxy rejects blanket true and accepts explicit configuration'
 test('REV-07: auth index provisioning detects missing or misconfigured indexes', async () => {
   const correctIndexes = {
     authRateLimits: [
-      { name: 'scope_1_key_1', unique: true },
-      { name: 'expiresAt_1', expireAfterSeconds: 0 },
+      { name: 'scope_1_key_1', key: { scope: 1, key: 1 }, unique: true },
+      { name: 'expiresAt_1', key: { expiresAt: 1 }, expireAfterSeconds: 0 },
     ],
     tokenRevocations: [
-      { name: 'jti_1', unique: true },
-      { name: 'expiresAt_1', expireAfterSeconds: 0 },
+      { name: 'jti_1', key: { jti: 1 }, unique: true },
+      { name: 'expiresAt_1', key: { expiresAt: 1 }, expireAfterSeconds: 0 },
     ],
   };
   const fakeDb = {
@@ -110,6 +110,18 @@ test('REV-07: auth index provisioning detects missing or misconfigured indexes',
     verifyAuthProvisioning(wrongTtlDb),
     (err) => err.code === 'AUTH_STORE_NOT_READY',
   );
+
+  const wrongKeyDb = {
+    collection: (name) => ({
+      indexes: async () => correctIndexes[name].map((index) => (
+        index.name === 'scope_1_key_1' ? { ...index, key: { scope: 1 } } : index
+      )),
+    }),
+  };
+  await assert.rejects(
+    verifyAuthProvisioning(wrongKeyDb),
+    (err) => err.code === 'AUTH_STORE_NOT_READY',
+  );
 });
 
 test('REV-07: isolated database provisions unique and TTL indexes for auth collections', { skip: !TEST_MONGODB_URI }, async (t) => {
@@ -118,8 +130,10 @@ test('REV-07: isolated database provisions unique and TTL indexes for auth colle
   const rateIndexes = await db.collection('authRateLimits').indexes();
   const revokeIndexes = await db.collection('tokenRevocations').indexes();
   assert.equal(rateIndexes.some((i) => i.name === 'scope_1_key_1' && i.unique === true), true);
+  assert.deepEqual(rateIndexes.find((i) => i.name === 'scope_1_key_1').key, { scope: 1, key: 1 });
   assert.equal(rateIndexes.some((i) => i.name === 'expiresAt_1' && i.expireAfterSeconds === 0), true);
   assert.equal(revokeIndexes.some((i) => i.name === 'jti_1' && i.unique === true), true);
+  assert.deepEqual(revokeIndexes.find((i) => i.name === 'jti_1').key, { jti: 1 });
   assert.equal(revokeIndexes.some((i) => i.name === 'expiresAt_1' && i.expireAfterSeconds === 0), true);
 });
 

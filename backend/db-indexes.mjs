@@ -32,11 +32,34 @@ export async function assertTransactionSupport(client) {
 // Kode batch harus unik secara global. Indeks parsial hanya mengikat nilai
 // string; batch lama tanpa batchCode tidak dipaksa berubah.
 export const BATCH_CODE_INDEX_NAME = 'batchCode_1';
+const BATCH_CODE_INDEX_KEY = Object.freeze({ batchCode: 1 });
+const BATCH_CODE_INDEX_PARTIAL_FILTER = Object.freeze({ batchCode: { $type: 'string' } });
 const BATCH_CODE_INDEX_OPTIONS = Object.freeze({
   unique: true,
-  partialFilterExpression: { batchCode: { $type: 'string' } },
+  partialFilterExpression: BATCH_CODE_INDEX_PARTIAL_FILTER,
   name: BATCH_CODE_INDEX_NAME,
 });
+
+function hasIndexKey(index, expectedKey) {
+  const key = index?.key;
+  if (!key || typeof key !== 'object') return false;
+  const expectedEntries = Object.entries(expectedKey);
+  return Object.keys(key).length === expectedEntries.length
+    && expectedEntries.every(([field, direction]) => key[field] === direction);
+}
+
+// An index with the expected name is not enough: a same-named index on another
+// key (or without the partial filter) does not enforce global batch-code
+// uniqueness. Treat any such legacy index as an incompatible deployment state.
+export function isExactBatchCodeIndex(index) {
+  const partial = index?.partialFilterExpression;
+  return index?.unique === true
+    && index.name === BATCH_CODE_INDEX_NAME
+    && hasIndexKey(index, BATCH_CODE_INDEX_KEY)
+    && Boolean(partial)
+    && Object.keys(partial).length === 1
+    && partial.batchCode?.$type === 'string';
+}
 
 export async function findDuplicateBatchCodes(db, { limit = 1 } = {}) {
   return db.collection('batches').aggregate([
@@ -51,7 +74,7 @@ export async function verifyBatchCodeUniqueness(db) {
   try {
     const indexes = await db.collection('batches').indexes();
     const index = indexes.find((entry) => entry.name === BATCH_CODE_INDEX_NAME);
-    if (!index || index.unique !== true) throw new Error('Indeks batchCode tidak unik');
+    if (!isExactBatchCodeIndex(index)) throw new Error('Spesifikasi indeks batchCode tidak sesuai');
     return true;
   } catch {
     throw new ApiError(503, 'BATCH_CODE_INDEX_INVALID');
@@ -68,8 +91,10 @@ export async function prepareBatchCodeUniqueness(db) {
     throw new ApiError(503, 'BATCH_CODE_INDEX_INVALID');
   }
   const existing = indexes.find((entry) => entry.name === BATCH_CODE_INDEX_NAME);
-  if (existing?.unique === true) return true;
-  if (existing) throw new ApiError(503, 'BATCH_CODE_INDEX_INVALID');
+  if (existing) {
+    if (!isExactBatchCodeIndex(existing)) throw new ApiError(503, 'BATCH_CODE_INDEX_INVALID');
+    return true;
+  }
 
   const duplicates = await findDuplicateBatchCodes(db);
   if (duplicates.length > 0) {
@@ -101,21 +126,25 @@ export const AUTH_INDEX_EXPECTATIONS = Object.freeze([
   Object.freeze({
     collection: 'authRateLimits',
     name: 'scope_1_key_1',
+    key: Object.freeze({ scope: 1, key: 1 }),
     check: (index) => index.unique === true,
   }),
   Object.freeze({
     collection: 'authRateLimits',
     name: 'expiresAt_1',
+    key: Object.freeze({ expiresAt: 1 }),
     check: (index) => index.expireAfterSeconds === 0,
   }),
   Object.freeze({
     collection: 'tokenRevocations',
     name: 'jti_1',
+    key: Object.freeze({ jti: 1 }),
     check: (index) => index.unique === true,
   }),
   Object.freeze({
     collection: 'tokenRevocations',
     name: 'expiresAt_1',
+    key: Object.freeze({ expiresAt: 1 }),
     check: (index) => index.expireAfterSeconds === 0,
   }),
 ]);
@@ -125,7 +154,7 @@ export async function verifyAuthProvisioning(db) {
     for (const expected of AUTH_INDEX_EXPECTATIONS) {
       const indexes = await db.collection(expected.collection).indexes();
       const index = indexes.find((entry) => entry.name === expected.name);
-      if (!index || !expected.check(index)) {
+      if (!index || !hasIndexKey(index, expected.key) || !expected.check(index)) {
         throw new Error(`Index ${expected.collection}.${expected.name} tidak sesuai`);
       }
     }

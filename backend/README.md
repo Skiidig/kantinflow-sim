@@ -28,6 +28,7 @@ Key environment variables in `backend/.env`:
 | `JWT_SECRET` | Random signing secret of at least 32 bytes for HS256 JWT tokens. |
 | `JWT_EXPIRES_IN` | Token lifetime, default `8h`. |
 | `CORS_ORIGIN` | Comma-separated list of allowed frontend origins (default `http://localhost:5173`). |
+| `TRUST_PROXY` | Numeric proxy-hop count or `loopback`; `true` is rejected. Without a trusted proxy, serverless throttling uses the account bucket only. |
 | `TEST_MONGODB_URI` | Replica set URI used by `npm test`; each test creates and drops an isolated `kantinflow_test_<hex>` database. |
 | `DEMO_ADMIN_EMAIL` / `DEMO_ADMIN_PASSWORD` / `DEMO_ADMIN_NAME` | Admin demo account created by the seed script. |
 | `DEMO_PETUGAS_EMAIL` / `DEMO_PETUGAS_PASSWORD` / `DEMO_PETUGAS_NAME` | Staff (*petugas*) demo account created by the seed script. |
@@ -53,13 +54,14 @@ npm.cmd run db:stop
 | Method & Path | Access | Description |
 | --- | --- | --- |
 | `GET /api/v1/health` | Public | Health check (`{ "status": "ok" }`). |
-| `POST /api/v1/auth/login` | Public | Verifies password via `bcryptjs` (10 rounds) and issues an HS256 JWT. Returns uniform `401 INVALID_CREDENTIALS` on unknown email, wrong password, or inactive account. |
+| `POST /api/v1/auth/login` | Public | Verifies password via `bcryptjs` (10 rounds), applies MongoDB-backed throttling (20/15 min per account and trusted IP), and issues an HS256 JWT with `jti`. Returns uniform `401 INVALID_CREDENTIALS`, or `429 RATE_LIMITED` with `Retry-After`. |
+| `POST /api/v1/auth/logout` | Bearer | Idempotent `204`; revokes the presented `jti`. Missing/invalid tokens return `401`; 404/503 are client-classified as local-only (not confirmed revocation). |
 | `GET / POST /api/v1/users`, `PATCH /api/v1/users/:id` | `admin` | Lists/filters accounts, creates `admin`/`petugas` users (`409 EMAIL_EXISTS` on duplicate email), and updates name or active status (`409 CANNOT_DEACTIVATE_SELF` on self-deactivation). |
 | `GET /api/v1/items`, `GET /api/v1/items/:id`, `GET /api/v1/items/:id/batches` | `admin`, `petugas` | Item catalog with search, status/low-stock filters, sorting, pagination, and FEFO-ordered batch details (`unitCost` included only for `admin`). |
 | `POST /api/v1/items`, `PATCH /api/v1/items/:id`, `DELETE /api/v1/items/:id` | `admin` | Item CRUD and safe delete/archive rules (`204` permanent delete without history; `200 ARCHIVED` with history and 0 physical stock; `409 ITEM_HAS_STOCK` when physical stock > 0). |
-| `POST /api/v1/stock/receipts` | `admin`, `petugas` | Atomic stock-in (creates 1 batch + 1 `RECEIPT` transaction). Requires `Idempotency-Key` header; rejects archived items (`409 ITEM_INACTIVE`). |
-| `POST /api/v1/stock/usages` | `admin`, `petugas` | Atomic cross-batch FEFO stock consumption across usable batches (`expiresOn >= today`), skipping expired batches; rejects insufficient usable stock (`409 INSUFFICIENT_USABLE_STOCK`) and archived items (`409 ITEM_INACTIVE`). |
-| `POST /api/v1/stock/disposals` | `admin`, `petugas` | Atomic per-batch disposal with required reason; rejects quantity above batch remainder (`409 INSUFFICIENT_BATCH_STOCK`) and archived items (`409 ITEM_INACTIVE`). |
+| `POST /api/v1/stock/receipts` | `admin`, `petugas` | Atomic stock-in (creates 1 batch + 1 `RECEIPT` transaction). Requires `Idempotency-Key`; batch code is server-generated and any client `batchCode` is ignored. |
+| `POST /api/v1/stock/usages` | `admin`, `petugas` | Atomic cross-batch FEFO stock consumption across usable batches (`expiresOn >= today`, `receivedOn <= today`), requires `Idempotency-Key`, uses the server WITA date, and rejects future/backdated `usedOn` (`409 INSUFFICIENT_USABLE_STOCK`, `409 ITEM_INACTIVE`). |
+| `POST /api/v1/stock/disposals` | `admin`, `petugas` | Atomic per-batch disposal with required reason and required `Idempotency-Key`; rejects quantity above batch remainder (`409 INSUFFICIENT_BATCH_STOCK`) and archived items (`409 ITEM_INACTIVE`). |
 | `GET /api/v1/dashboard` | `admin`, `petugas` | KPI summary, low-stock items, near-expiry batches (`days`, default `3`, range `1–30`), and expired batches with remaining stock (`unitCost` admin-only). |
 | `GET /api/v1/transactions` | `admin`, `petugas` | Chronological stock mutation log with item, type, WITA date-range (`from`/`to`), and pagination filters (cost fields omitted for `petugas`). |
 | `GET /api/v1/reports/disposals` | `admin` | Waste quantity and cost summary grouped by item, by reason, and by disposal event (`403 FORBIDDEN` for `petugas`). |
@@ -69,12 +71,13 @@ npm.cmd run db:stop
 - **Atomic Transactions & Concurrency:** Stock mutations and item status/archive changes run inside MongoDB multi-document transactions (`session.withTransaction`), incrementing `items.stockRevision` to serialize concurrent mutations per item and using `Decimal128` + `BigInt` decimal helpers (`lib/decimal.mjs`) to prevent floating-point drift.
 - **Operational Timezone (`Asia/Makassar` / WITA, UTC+08:00):** Operational dates (`toOperationalDateString`) and inclusive date-range bounds (`startOfOperationalDay`, `endOfOperationalDay`) in `lib/format.mjs` are explicitly locked to `Asia/Makassar`, independent of server host timezone.
 - **Postman Collection:** Import the 19-request v2.1 collection at [`../docs/kantinflow.postman_collection.json`](../docs/kantinflow.postman_collection.json) (default `baseUrl`: `http://localhost:3000`).
+- **Deployment gate:** A writable replica-set primary is required for both entrypoints. The database user needs `createIndex`/`listIndexes` for `batches`, `authRateLimits`, and `tokenRevocations`; legacy duplicate batch codes block startup and require owner-approved manual remediation. See [`../docs/DEPLOYMENT_RUNBOOK.md`](../docs/DEPLOYMENT_RUNBOOK.md).
 
 ## 5. Automated Tests & Benchmark
 
 ```powershell
 npm.cmd run db:start
-npm.cmd test          # 21/21 unit & Supertest integration tests (isolated kantinflow_test_<hex> DBs)
+npm.cmd test          # 54/54 unit & Supertest integration tests on isolated DBs (2026-12-08/09 candidate run)
 npm.cmd run benchmark # 100 req/endpoint (concurrency 10) on 100 items & 300 batches (target < 500 ms)
 npm.cmd run db:stop
 ```
@@ -86,7 +89,7 @@ npm.cmd run db:stop
 | `app.mjs` | Express 5 app factory, CORS middleware, JSON parser (`16kb`), `/api/v1` router registration, error handler. |
 | `server.mjs` | Standard Node.js HTTP server entry point (default `PORT=3000`). |
 | `api/index.mjs` & `vercel.json` | Vercel Serverless entry point and rewrite configuration. |
-| `db-indexes.mjs` | Unique indexes (`users.email`, `items.code`, `stockTransactions.{actorId,idempotencyKey}`) and composite query indexes. |
+| `db-indexes.mjs` | Unique indexes (`users.email`, `items.code`, `stockTransactions.{actorId,idempotencyKey}`, global partial `batches.batchCode`), auth rate-limit/revocation indexes with TTL, composite query indexes, and fail-closed replica-set/index readiness checks. |
 | `password.mjs` | Password hashing and verification using `bcryptjs`. |
 | `receipt-store.mjs` & `validate-receipt.mjs` | Validation, atomic persistence, and idempotent replay for stock receipts. |
 | `middleware/` | HS256 JWT auth + active-account lookup (`auth.mjs`), multi-origin CORS (`cors.mjs`), and global error handler (`error-handler.mjs`). |

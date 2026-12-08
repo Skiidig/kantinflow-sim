@@ -43,15 +43,17 @@ Client-side routing is handled by a lightweight History API router in `src/App.j
 
 ### Key Frontend Behaviors
 
-- **Session & Auto-Logout:** Auth sessions are stored in `sessionStorage`; any `401` API response automatically clears the session and returns the user to the login screen.
+- **Session & Logout:** Auth sessions are stored in `sessionStorage`; any `401` API response automatically clears the session and returns the user to the login screen. Logout calls `POST /api/v1/auth/logout` with a bounded 5-second timeout and distinguishes confirmed revocation (`204`), already-invalid (`401`), legacy backend (`404`), unavailable (`503`), timeout, and network outcomes. Local-only outcomes explicitly disclose that the token may remain valid until expiry.
+- **Login throttling UI:** A `429` response uses the exposed `Retry-After` value (bounded 60–3600 seconds) to show an Indonesian cooldown message with `role="alert"` and disable the submit button until recovery.
+- **Batch-code preview:** The receipt form shows a read-only WITA preview; the authoritative code is returned by the server in `data.batchCode` and may gain a collision suffix.
 - **Idempotency & Double-Submit Protection:** Receipt, FEFO usage, and disposal screens use `resolveIdempotencyKey()` (`src/idempotency.js`) and an in-flight ref guard so retrying after a network interruption never duplicates stock movements.
 - **WITA Timezone Consistency (`Asia/Makassar`):** `src/format.js` formats transaction timestamps (`formatDateTimeId`) and computes operational date defaults (`getOperationalDateString`) explicitly in `Asia/Makassar`, while calendar dates (`YYYY-MM-DD`) render without timezone shifting.
 
 ## 4. Testing & Production Build
 
 ```powershell
-npm.cmd test          # 8/8 unit tests (IDR currency, WITA date/time & cross-TZ checks, date ranges, labels, idempotency)
-npm.cmd run build     # Production Vite build into frontend/dist/
+npm.cmd test          # 24/24 unit tests (IDR currency, WITA date/time & cross-TZ checks, date ranges, labels, idempotency, logout, rate-limit, disposal targeting)
+npm.cmd run build     # Production Vite build into frontend/dist/ (36 modules; build was verified to an isolated external directory)
 npm.cmd run preview   # Preview the production build locally
 ```
 
