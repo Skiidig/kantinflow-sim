@@ -91,7 +91,7 @@ export default function LoginScreen({ onLogin, notice }) {
 
             <div className="login-aside-copy">
               <p className="login-aside-title">Operasional stok kantin, tanpa catatan tercecer.</p>
-              <p>
+              <p className="login-aside-lede">
                 Catat penerimaan, pakai batch terdekat, dan buang sisa kedaluwarsa
                 dari satu alur kerja.
               </p>

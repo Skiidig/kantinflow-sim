@@ -2742,7 +2742,7 @@ code {
   letter-spacing: -0.03em;
 }
 
-.login-aside-copy p {
+.login-aside-lede {
   max-width: 34ch;
   color: #c9d5e8;
   font-size: 13px;
@@ -3166,7 +3166,7 @@ code {
     font-size: 1.35rem;
   }
 
-  .login-aside-copy p {
+  .login-aside-lede {
     max-width: 52ch;
     font-size: 12.5px;
   }
