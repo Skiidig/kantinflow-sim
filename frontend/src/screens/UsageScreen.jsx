@@ -145,7 +145,7 @@ export default function UsageScreen({ session, onToast }) {
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) return;
       if (err instanceof NetworkError) {
-        setFormError('Koneksi terputus. Kirim ulang dengan tombol Catat pemakaian FEFO; percobaan ulang tidak menggandakan data.');
+        setFormError('Koneksi terputus. Kirim ulang dengan tombol Simpan pemakaian; percobaan ulang tidak menggandakan data.');
       } else if (err instanceof ApiError) {
         if (err.status < 500) pendingKeyRef.current = null;
         if (err.status === 400 && err.fields) {
@@ -175,7 +175,7 @@ export default function UsageScreen({ session, onToast }) {
     <div className="page-container page-container--form">
       <div className="page-heading">
         <div>
-          <h1>Pemakaian stok (FEFO)</h1>
+          <h1>Pemakaian FEFO</h1>
           <p className="lede">
             Barang yang paling dekat kedaluwarsa dipakai lebih dulu.
           </p>
@@ -327,7 +327,7 @@ export default function UsageScreen({ session, onToast }) {
                 disabled={submitting || !selectedItem}
               >
                 {submitting && <span className="spinner" aria-hidden="true" />}
-                {submitting ? 'Memproses FEFO…' : 'Catat pemakaian FEFO'}
+                {submitting ? 'Memproses FEFO…' : 'Simpan pemakaian'}
               </button>
             </form>
           </section>

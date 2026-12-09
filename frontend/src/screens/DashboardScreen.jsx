@@ -59,32 +59,38 @@ export default function DashboardScreen({ session, onNavigate, onOpenItemBatches
     <div className="page-container dashboard-page">
       <div className="page-heading">
         <div>
-          <h1>Stok &amp; kedaluwarsa</h1>
+          <h1>Dashboard</h1>
           <p className="lede">
-            Prioritas hari ini: sisa kedaluwarsa, batch yang mendekati jatuh tempo,
-            lalu barang yang perlu dipesan ulang.
+            {summary?.asOfDate ? `Per ${asOf} · ` : ''}
+            Prioritas stok kedaluwarsa, mendekati jatuh tempo, dan stok menipis.
           </p>
         </div>
 
         <div className="heading-actions">
-          <label className="inline-select">
-            <span>Peringatan kedaluwarsa</span>
-            <select
-              value={days}
-              onChange={(event) => setDays(Number(event.target.value))}
-              aria-label="Peringatan kedaluwarsa, jumlah hari sebelum jatuh tempo"
-            >
-              <option value={3}>{expiryWindowLabel(3)}</option>
-              <option value={7}>{expiryWindowLabel(7)}</option>
-              <option value={14}>{expiryWindowLabel(14)}</option>
-            </select>
-          </label>
+          <div
+            className="segmented-tabs"
+            role="group"
+            aria-label="Rentang peringatan kedaluwarsa"
+          >
+            {[3, 7, 14].map((option) => (
+              <button
+                key={option}
+                type="button"
+                className={`segmented-tab${days === option ? ' segmented-tab--active' : ''}`}
+                aria-pressed={days === option}
+                onClick={() => setDays(option)}
+              >
+                ≤ {option} hari
+              </button>
+            ))}
+          </div>
           <button
             type="button"
             className="btn-secondary"
             onClick={() => loadDashboard(days, { silent: Boolean(data) })}
             disabled={loading}
           >
+            <Icon name="refresh" size={15} />
             {loading ? 'Memuat…' : 'Muat ulang'}
           </button>
           <button
@@ -156,7 +162,7 @@ export default function DashboardScreen({ session, onNavigate, onOpenItemBatches
                   <div className="section-head-actions">
                     <button
                       type="button"
-                      className="btn-secondary btn-secondary--sm"
+                      className="btn-danger btn-danger--sm"
                       onClick={() => onNavigate('/disposals')}
                     >
                       Catat pembuangan
@@ -248,6 +254,7 @@ export default function DashboardScreen({ session, onNavigate, onOpenItemBatches
               </section>
             )}
 
+            <div className="dashboard-split">
             <section
               className="priority-section priority-section--warning"
               aria-labelledby="expiring-heading"
@@ -496,6 +503,7 @@ export default function DashboardScreen({ session, onNavigate, onOpenItemBatches
                 </>
               )}
             </section>
+            </div>
           </div>
         </>
       )}

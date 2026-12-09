@@ -162,7 +162,7 @@ export default function DisposalScreen({ session, onToast }) {
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) return;
       if (err instanceof NetworkError) {
-        setFormError('Koneksi terputus. Kirim ulang dengan tombol Catat pembuangan stok; percobaan ulang tidak menggandakan data.');
+        setFormError('Koneksi terputus. Kirim ulang dengan tombol Simpan pembuangan; percobaan ulang tidak menggandakan data.');
       } else if (err instanceof ApiError) {
         if (err.status < 500) pendingKeyRef.current = null;
         if (err.status === 400 && err.fields) {
@@ -194,9 +194,9 @@ export default function DisposalScreen({ session, onToast }) {
     <div className="page-container page-container--form">
       <div className="page-heading">
         <div>
-          <h1>Pembuangan stok</h1>
+          <h1>Pembuangan Stok</h1>
           <p className="lede">
-            Catat stok yang dibuang agar saldo fisik tetap akurat.
+            Catat pembuangan stok yang kedaluwarsa, rusak, atau tidak layak pakai.
           </p>
         </div>
       </div>
@@ -378,12 +378,13 @@ export default function DisposalScreen({ session, onToast }) {
 
                 <div className="field field--spaced">
                   <label htmlFor="disposal-reason">Alasan pembuangan<span className="req" aria-hidden="true">*</span></label>
-                  <div className="chip-row" aria-label="Pilihan cepat alasan">
+                  <div className="chip-row" role="group" aria-label="Pilihan cepat alasan">
                     {REASON_PRESETS.map((preset) => (
                       <button
                         key={preset}
                         type="button"
                         className={`reason-chip${reason === preset ? ' reason-chip--active' : ''}`}
+                        aria-pressed={reason === preset}
                         onClick={() => {
                           setReason(preset);
                           setFieldErrors((prev) => ({ ...prev, reason: undefined }));
@@ -419,7 +420,7 @@ export default function DisposalScreen({ session, onToast }) {
                 disabled={submitting || !selectedBatch || batchLoading}
               >
                 {submitting && <span className="spinner" aria-hidden="true" />}
-                {submitting ? 'Menyimpan pembuangan…' : 'Catat pembuangan stok'}
+                {submitting ? 'Menyimpan pembuangan…' : 'Simpan pembuangan'}
               </button>
             </form>
           </section>

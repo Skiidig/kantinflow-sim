@@ -331,7 +331,7 @@ export default function ItemsScreen({
     <div className="page-container">
       <div className="page-heading">
         <div>
-          <h1>Barang &amp; batch</h1>
+          <h1>Barang &amp; Batch</h1>
           <p className="lede">
             Cari barang, pantau stok layak dan fisik, lalu periksa detail batch.
           </p>
@@ -341,7 +341,7 @@ export default function ItemsScreen({
           <div className="heading-actions">
             <button type="button" className="btn-primary" onClick={openCreateModal}>
               <Icon name="plus" size={16} />
-              Tambah Barang
+              Tambah barang
             </button>
           </div>
         )}
@@ -515,14 +515,14 @@ export default function ItemsScreen({
                           <div className="action-row">
                             <button
                               type="button"
-                              className="btn-table"
+                              className="btn-table btn-table--brand"
                               aria-label={`Lihat batch ${item.name}`}
                               onClick={() => {
                                 setOnlyRemaining(false);
                                 setBatchItemId(item.id);
                               }}
                             >
-                              Batch
+                              Detail batch
                             </button>
                             {isAdmin && (
                               <>

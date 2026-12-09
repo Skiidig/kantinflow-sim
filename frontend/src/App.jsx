@@ -4,6 +4,7 @@ import AppShell from './components/AppShell.jsx';
 import ToastContainer from './components/ToastContainer.jsx';
 import { logoutResult } from './logout.js';
 import { routeLabel } from './navigation.js';
+import { applyTheme, persistTheme, resolveInitialTheme } from './theme.js';
 import DashboardScreen from './screens/DashboardScreen.jsx';
 import DisposalReportScreen from './screens/DisposalReportScreen.jsx';
 import DisposalScreen from './screens/DisposalScreen.jsx';
@@ -64,6 +65,7 @@ export default function App() {
     setAuthToken(initial?.token ?? null);
     return initial;
   });
+  const [theme, setTheme] = useState(() => applyTheme(resolveInitialTheme()));
   const [loginNotice, setLoginNotice] = useState('');
   const [currentPath, setCurrentPath] = useState(() => normalizePath(window.location.pathname));
   const [pendingBatchItemId, setPendingBatchItemId] = useState(null);
@@ -74,6 +76,12 @@ export default function App() {
   const previousViewRef = useRef(null);
   const sessionTokenRef = useRef(session?.token ?? null);
   const loggingOutRef = useRef(false);
+
+  const handleThemeChange = useCallback((nextTheme) => {
+    const applied = applyTheme(nextTheme);
+    persistTheme(applied);
+    setTheme(applied);
+  }, []);
 
   const dismissToast = useCallback((id) => {
     const timer = toastTimersRef.current.get(id);
@@ -287,13 +295,20 @@ export default function App() {
         {routeNotice}
       </div>
       {!session ? (
-        <LoginScreen onLogin={handleLogin} notice={loginNotice} />
+        <LoginScreen
+          onLogin={handleLogin}
+          notice={loginNotice}
+          theme={theme}
+          onThemeChange={handleThemeChange}
+        />
       ) : (
         <AppShell
           session={session}
           currentPath={currentPath}
           onNavigate={navigate}
           onLogout={handleLogout}
+          theme={theme}
+          onThemeChange={handleThemeChange}
         >
           {screen}
         </AppShell>

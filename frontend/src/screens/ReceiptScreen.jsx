@@ -210,9 +210,9 @@ export default function ReceiptScreen({ session, onLogout, onToast }) {
     <div className="page-container page-container--form">
       <div className="page-heading">
         <div>
-          <h1>Stok masuk</h1>
+          <h1>Stok Masuk</h1>
           <p className="lede">
-            Catat barang yang diterima dari pemasok.
+            Catat penerimaan barang baru beserta tanggal kedaluwarsa dan harga beli.
           </p>
         </div>
         <div className="heading-actions">
@@ -413,7 +413,7 @@ export default function ReceiptScreen({ session, onLogout, onToast }) {
             <div className="form-actions">
               <button className="btn-primary" type="submit" disabled={submitting || !selectedItem}>
                 {submitting && <span className="spinner" aria-hidden="true" />}
-                {submitting ? 'Menyimpan…' : 'Simpan penerimaan'}
+                {submitting ? 'Menyimpan…' : 'Simpan stok masuk'}
               </button>
               <p className="form-footnote">
                 Satu penerimaan menghasilkan satu batch dan satu catatan riwayat.

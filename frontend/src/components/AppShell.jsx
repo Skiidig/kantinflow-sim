@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getRoleLabel } from '../format.js';
 import { NAV_GROUPS } from '../navigation.js';
+import { BrandLockup, BrandMark } from './Brand.jsx';
 import Icon from './Icon.jsx';
 
 const DRAWER_FOCUSABLE = [
@@ -12,7 +13,15 @@ const DRAWER_FOCUSABLE = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(',');
 
-export default function AppShell({ session, currentPath, onNavigate, onLogout, children }) {
+export default function AppShell({
+  session,
+  currentPath,
+  onNavigate,
+  onLogout,
+  theme = 'light',
+  onThemeChange,
+  children,
+}) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [isCompact, setIsCompact] = useState(
     () => window.matchMedia('(max-width: 1023px)').matches,
@@ -178,10 +187,7 @@ export default function AppShell({ session, currentPath, onNavigate, onLogout, c
         tabIndex={-1}
       >
         <div className="sidebar-top">
-          <div className="brand-lockup">
-            <span className="brand-mark" aria-hidden="true">KF</span>
-            <span className="brand-name">KantinFlow</span>
-          </div>
+          <BrandLockup size={22} />
           <button
             ref={sidebarCloseRef}
             type="button"
@@ -220,22 +226,56 @@ export default function AppShell({ session, currentPath, onNavigate, onLogout, c
         </nav>
 
         <div className="sidebar-footer">
-          <div className="sidebar-user">
-            <span className="user-avatar" aria-hidden="true">{initials}</span>
-            <div className="sidebar-user-meta">
-              <span className="sidebar-user-role">{roleLabel}</span>
-              <strong>{session.user.name ?? roleLabel}</strong>
-              <span className="sidebar-user-email">{session.user.email}</span>
+          {onThemeChange && (
+            <div className="sidebar-theme-row">
+              <span className="sidebar-theme-label">Tampilan</span>
+              <div
+                className="theme-switch"
+                role="group"
+                aria-label="Pilih tema tampilan"
+              >
+                <button
+                  type="button"
+                  className={`theme-switch-btn${theme === 'light' ? ' theme-switch-btn--active' : ''}`}
+                  onClick={() => onThemeChange('light')}
+                  aria-label="Mode terang"
+                  aria-pressed={theme === 'light'}
+                  title="Mode terang"
+                >
+                  <Icon name="sun" size={14} />
+                </button>
+                <button
+                  type="button"
+                  className={`theme-switch-btn${theme === 'dark' ? ' theme-switch-btn--active' : ''}`}
+                  onClick={() => onThemeChange('dark')}
+                  aria-label="Mode gelap"
+                  aria-pressed={theme === 'dark'}
+                  title="Mode gelap"
+                >
+                  <Icon name="moon" size={14} />
+                </button>
+              </div>
             </div>
+          )}
+
+          <div className="sidebar-account-row">
+            <div className="sidebar-user">
+              <span className="user-avatar" aria-hidden="true">{initials}</span>
+              <div className="sidebar-user-meta">
+                <strong>{session.user.name ?? roleLabel}</strong>
+                <span className="sidebar-user-role">{roleLabel}</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn-sidebar-logout-icon"
+              onClick={() => onLogout()}
+              aria-label="Keluar akun"
+              title="Keluar akun"
+            >
+              <Icon name="logout" size={17} />
+            </button>
           </div>
-          <button
-            type="button"
-            className="btn-sidebar-logout"
-            onClick={() => onLogout()}
-          >
-            <Icon name="logout" size={16} />
-            <span>Keluar</span>
-          </button>
         </div>
       </aside>
 
@@ -257,12 +297,24 @@ export default function AppShell({ session, currentPath, onNavigate, onLogout, c
           </button>
 
           <div className="topbar-context">
+            <BrandMark size={18} className="topbar-brand-mark" />
             <span className="topbar-app">KantinFlow</span>
             <span className="topbar-sep" aria-hidden="true">/</span>
             <strong>{activeLabel}</strong>
           </div>
 
           <div className="topbar-right">
+            {onThemeChange && (
+              <button
+                type="button"
+                className="topbar-theme-btn"
+                onClick={() => onThemeChange(theme === 'dark' ? 'light' : 'dark')}
+                aria-label={theme === 'dark' ? 'Beralih ke mode terang' : 'Beralih ke mode gelap'}
+                title={theme === 'dark' ? 'Mode terang' : 'Mode gelap'}
+              >
+                <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={17} />
+              </button>
+            )}
             <span className={`role-pill role-pill--${isAdmin ? 'admin' : 'petugas'}`}>
               {roleLabel}
             </span>
@@ -273,10 +325,6 @@ export default function AppShell({ session, currentPath, onNavigate, onLogout, c
         <main className="shell-content" id="main-content" tabIndex={-1}>
           {children}
         </main>
-
-        <footer className="app-footer">
-          KantinFlow · Pengelolaan stok dan kedaluwarsa kantin
-        </footer>
       </div>
 
       <nav
