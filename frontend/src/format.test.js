@@ -5,12 +5,14 @@ import {
   OPERATIONAL_TIMEZONE,
   addDaysToCalendarDate,
   buildBatchCodePreview,
+  expiryWindowLabel,
   formatDateId,
   formatDateTimeId,
   formatRupiah,
   getBatchStatusMeta,
   getOperationalDateString,
   getRoleLabel,
+  splitBatchCode,
   validateDateRange,
 } from './format.js';
 
@@ -90,9 +92,27 @@ test('role and batch status helpers map labels accurately', () => {
   assert.equal(getRoleLabel('admin'), 'Admin');
   assert.equal(getRoleLabel('petugas'), 'Petugas');
   assert.deepEqual(getBatchStatusMeta('MENDEKATI_KEDALUWARSA'), {
-    label: 'Mendekati H-3',
+    label: 'Mendekati kedaluwarsa',
     tone: 'warning',
   });
+});
+
+test('expiry window labels use plain Indonesian and keep the threshold value', () => {
+  assert.equal(expiryWindowLabel(3), '3 hari');
+  assert.equal(expiryWindowLabel(7), '7 hari');
+  assert.equal(expiryWindowLabel(14), '14 hari');
+});
+
+test('batch codes split at the server timestamp so suffixes do not orphan', () => {
+  assert.deepEqual(splitBatchCode('SUSU_UHT_COKELAT_250-20261209-1203-1'), {
+    prefix: 'SUSU_UHT_COKELAT_250',
+    suffix: '-20261209-1203-1',
+  });
+  assert.deepEqual(splitBatchCode('BERAS_PANDAN_WANGI_P-20261209-1203'), {
+    prefix: 'BERAS_PANDAN_WANGI_P',
+    suffix: '-20261209-1203',
+  });
+  assert.deepEqual(splitBatchCode('TANPA-STAMP'), { prefix: 'TANPA-STAMP', suffix: '' });
 });
 
 test('buildBatchCodePreview mirrors the server format using WITA and sanitised names', () => {

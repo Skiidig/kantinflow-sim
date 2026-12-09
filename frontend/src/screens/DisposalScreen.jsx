@@ -62,7 +62,7 @@ export default function DisposalScreen({ session, onToast }) {
       if (err instanceof ApiError && err.status === 401) return;
       setItemsError(
         err instanceof NetworkError
-          ? 'Tidak dapat terhubung ke server.'
+          ? 'Tidak dapat terhubung. Periksa koneksi lalu coba lagi.'
           : 'Gagal memuat daftar barang aktif.',
       );
     } finally {
@@ -162,7 +162,7 @@ export default function DisposalScreen({ session, onToast }) {
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) return;
       if (err instanceof NetworkError) {
-        setFormError('Koneksi terputus. Kirim ulang dengan tombol Catat pembuangan stok untuk memakai Idempotency-Key yang sama.');
+        setFormError('Koneksi terputus. Kirim ulang dengan tombol Catat pembuangan stok; percobaan ulang tidak menggandakan data.');
       } else if (err instanceof ApiError) {
         if (err.status < 500) pendingKeyRef.current = null;
         if (err.status === 400 && err.fields) {
@@ -194,10 +194,9 @@ export default function DisposalScreen({ session, onToast }) {
     <div className="page-container page-container--form">
       <div className="page-heading">
         <div>
-          <h1>Pembuangan stok per batch</h1>
+          <h1>Pembuangan stok</h1>
           <p className="lede">
-            Pilih batch yang masih bersisa, catat jumlah dan alasan pembuangan agar
-            saldo fisik tetap akurat.
+            Catat stok yang dibuang agar saldo fisik tetap akurat.
           </p>
         </div>
       </div>
@@ -207,8 +206,8 @@ export default function DisposalScreen({ session, onToast }) {
           <section className="card form-card" aria-labelledby="disposal-form-title">
             <div className="card-heading">
               <div>
-                <h2 id="disposal-form-title">Formulir pembuangan</h2>
-                <p>Batch kedaluwarsa ditandai merah untuk diprioritaskan.</p>
+                <h2 id="disposal-form-title">Catat pembuangan</h2>
+                <p>Batch kedaluwarsa ditandai merah.</p>
               </div>
             </div>
 
@@ -217,9 +216,9 @@ export default function DisposalScreen({ session, onToast }) {
 
             <form ref={formRef} className="stack-form" onSubmit={handleSubmit} noValidate>
               <fieldset className="form-section">
-                <legend>Barang &amp; stok</legend>
+                <legend>Barang</legend>
                 <p className="form-section-note">
-                  Pilih barang aktif yang masih memiliki batch bersisa.
+                  Pilih barang yang masih memiliki batch bersisa.
                 </p>
                 <div className="field">
                   <label htmlFor="disposal-item">Barang<span className="req" aria-hidden="true">*</span></label>
@@ -260,20 +259,13 @@ export default function DisposalScreen({ session, onToast }) {
                     )}
                   </select>
                   {fieldErrors.itemId && <p className="field-error" id="disposal-item-error">{fieldErrors.itemId}</p>}
-                  {selectedItem && (
-                    <p className="field-hint">
-                      Stok fisik: <strong>{selectedItem.physicalStock} {selectedItem.baseUnit}</strong>
-                      {' · '}stok layak: {selectedItem.usableStock} {selectedItem.baseUnit}.
-                    </p>
-                  )}
                 </div>
               </fieldset>
 
               <fieldset className="form-section">
-                <legend>Batch yang dibuang</legend>
+                <legend>Batch</legend>
                 <p className="form-section-note">
-                  Hanya batch dengan sisa stok yang ditampilkan. Batch kedaluwarsa
-                  didahulukan.
+                  Batch kedaluwarsa didahulukan.
                 </p>
                 <div className="field">
                   <label id="disposal-batch-label">Pilih batch<span className="req" aria-hidden="true">*</span></label>
@@ -319,8 +311,12 @@ export default function DisposalScreen({ session, onToast }) {
                               }}
                             />
                             <div className="batch-picker-meta">
-                              <strong className="mono">{batch.batchCode}</strong>
-                              <span>Kedaluwarsa {formatDateId(batch.expiresOn)}</span>
+                              <strong className="batch-picker-expiry">
+                                Kedaluwarsa {formatDateId(batch.expiresOn)}
+                              </strong>
+                              <span className="batch-picker-code" title={batch.batchCode}>
+                                {batch.batchCode}
+                              </span>
                             </div>
                             <span className={`badge badge--${statusMeta.tone}`}>{statusMeta.label}</span>
                             <strong className="fefo-qty">
@@ -338,7 +334,7 @@ export default function DisposalScreen({ session, onToast }) {
               <fieldset className="form-section">
                 <legend>Jumlah &amp; alasan</legend>
                 <p className="form-section-note">
-                  Alasan wajib diisi dan tersimpan di riwayat transaksi.
+                  Alasan wajib diisi dan muncul di riwayat.
                 </p>
                 <div className="field">
                   <div className="label-row">
@@ -377,9 +373,6 @@ export default function DisposalScreen({ session, onToast }) {
                     />
                     <span>{unit}</span>
                   </div>
-                  {selectedBatch && !fieldErrors.quantity && (
-                    <p className="field-hint">Maksimal sisa batch ini: {selectedBatch.remainingQuantity} {unit}.</p>
-                  )}
                   {fieldErrors.quantity && <p className="field-error" id="disposal-qty-error">{fieldErrors.quantity}</p>}
                 </div>
 
@@ -498,14 +491,8 @@ export default function DisposalScreen({ session, onToast }) {
                 </div>
               </dl>
               <p className="balance-note">
-                Jumlah tidak boleh melebihi sisa batch. Pengurangan diproses atomik
-                oleh server.
+                Jumlah tidak boleh melebihi sisa batch.
               </p>
-              <ol className="flow-list">
-                <li>Pilih barang &amp; batch</li>
-                <li>Isi jumlah &amp; alasan</li>
-                <li>Simpan pengurangan atomik</li>
-              </ol>
             </>
           ) : (
             <>
@@ -517,11 +504,6 @@ export default function DisposalScreen({ session, onToast }) {
                 Setelah pembuangan disimpan, sisa batch dan saldo barang terbaru akan
                 muncul di sini.
               </p>
-              <ol className="flow-list">
-                <li>Pilih barang &amp; batch tersisa</li>
-                <li>Isi jumlah &amp; alasan wajib</li>
-                <li>Simpan pengurangan atomik</li>
-              </ol>
             </>
           )}
         </aside>

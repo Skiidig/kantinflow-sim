@@ -40,7 +40,7 @@ export default function UsersScreen({ session, onToast }) {
       if (err instanceof ApiError && err.status === 401) return;
       setError(
         err instanceof NetworkError
-          ? 'Tidak dapat terhubung ke server.'
+          ? 'Tidak dapat terhubung. Periksa koneksi lalu coba lagi.'
           : err instanceof ApiError && err.status === 403
             ? 'Halaman ini hanya dapat diakses oleh Admin.'
             : 'Gagal memuat daftar akun pengguna.',
@@ -93,7 +93,7 @@ export default function UsersScreen({ session, onToast }) {
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) return;
       if (err instanceof NetworkError) {
-        setFormError('Tidak dapat terhubung ke server.');
+        setFormError('Tidak dapat terhubung. Periksa koneksi lalu coba lagi.');
       } else if (err instanceof ApiError) {
         if (err.fields) {
           focusRequestedRef.current = true;
@@ -141,9 +141,9 @@ export default function UsersScreen({ session, onToast }) {
     <div className="page-container">
       <div className="page-heading">
         <div>
-          <h1>Manajemen akun petugas</h1>
+          <h1>Akun petugas</h1>
           <p className="lede">
-            Buat akun petugas kantin dan kelola status aksesnya tanpa mengubah riwayat.
+            Buat akun dan atur status akses petugas kantin.
           </p>
         </div>
       </div>
@@ -153,14 +153,14 @@ export default function UsersScreen({ session, onToast }) {
         <section className="card form-card" aria-labelledby="create-user-title">
           <div className="card-heading">
             <div>
-              <h2 id="create-user-title">Tambah Akun Baru</h2>
-              <p>Password dienkripsi dengan Bcrypt di server.</p>
+              <h2 id="create-user-title">Tambah akun</h2>
+              <p>Kata sandi awal untuk masuk ke akun.</p>
             </div>
           </div>
 
           {formError && <div className="form-alert" role="alert">{formError}</div>}
 
-          <form ref={formRef} className="stack-form" onSubmit={handleCreateUser} noValidate>
+          <form ref={formRef} className="stack-form user-form-grid" onSubmit={handleCreateUser} noValidate>
             <div className="field">
               <label htmlFor="user-name">Nama lengkap<span className="req" aria-hidden="true">*</span></label>
               <input
@@ -192,7 +192,7 @@ export default function UsersScreen({ session, onToast }) {
             </div>
 
             <div className="field">
-              <label htmlFor="user-password">Password awal<span className="req" aria-hidden="true">*</span></label>
+              <label htmlFor="user-password">Kata sandi awal<span className="req" aria-hidden="true">*</span></label>
               <input
                 id="user-password"
                 type="password"
@@ -229,7 +229,7 @@ export default function UsersScreen({ session, onToast }) {
               ) : (
                 <Icon name="plus" size={16} />
               )}
-              {submitting ? 'Membuat akun…' : 'Buat Akun'}
+              {submitting ? 'Membuat akun…' : 'Buat akun'}
             </button>
           </form>
         </section>
@@ -238,8 +238,8 @@ export default function UsersScreen({ session, onToast }) {
         <section className="card panel-card table-card">
           <div className="panel-header panel-header--wrap">
             <div>
-              <h2>Daftar Akun ({users.length})</h2>
-              <p>Akun nonaktif otomatis ditolak saat mencoba login.</p>
+              <h2>Daftar akun ({users.length})</h2>
+              <p>Akun nonaktif tidak dapat masuk.</p>
             </div>
             <div className="inline-filters">
               <input
@@ -277,7 +277,7 @@ export default function UsersScreen({ session, onToast }) {
             </div>
           ) : (
             <div className="table-wrap" role="region" aria-label="Daftar akun petugas" tabIndex={0}>
-              <table className="data-table responsive-table">
+              <table className="data-table responsive-table users-table">
                 <caption className="sr-only">Daftar akun petugas, peran, status, dan tanggal dibuat</caption>
                 <thead>
                   <tr>

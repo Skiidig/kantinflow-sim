@@ -69,7 +69,7 @@ export default function ReceiptScreen({ session, onLogout, onToast }) {
       if (error instanceof ApiError && error.status === 401) return;
       setItemsError(
         error instanceof NetworkError
-          ? 'Tidak dapat terhubung ke server. Pastikan backend berjalan di port 3000.'
+          ? 'Tidak dapat terhubung. Periksa koneksi lalu coba lagi.'
           : 'Gagal memuat daftar barang aktif.',
       );
     } finally {
@@ -162,7 +162,7 @@ export default function ReceiptScreen({ session, onLogout, onToast }) {
     } catch (error) {
       if (error instanceof NetworkError) {
         setFormError(
-          'Koneksi ke server terputus. Isian tetap aman. Kirim ulang dengan tombol Simpan penerimaan untuk memakai Idempotency-Key yang sama.',
+          'Koneksi terputus. Isian tetap aman. Kirim ulang dengan tombol Simpan penerimaan; percobaan ulang tidak menggandakan data.',
         );
       } else if (error instanceof ApiError) {
         if (error.status === 401) {
@@ -172,7 +172,7 @@ export default function ReceiptScreen({ session, onLogout, onToast }) {
 
         if (error.status >= 500) {
           setFormError(
-            'Server gagal memproses penerimaan. Isian dipertahankan; kirim ulang dengan tombol Simpan penerimaan (kunci idempotensi tetap sama).',
+            'Penerimaan belum dapat disimpan. Isian dipertahankan; coba kirim ulang.',
           );
         } else {
           pendingKeyRef.current = null;
@@ -212,8 +212,7 @@ export default function ReceiptScreen({ session, onLogout, onToast }) {
         <div>
           <h1>Stok masuk</h1>
           <p className="lede">
-            Catat penerimaan dari pemasok. Kode batch dibuat server setelah transaksi
-            tersimpan.
+            Catat barang yang diterima dari pemasok.
           </p>
         </div>
         <div className="heading-actions">
@@ -234,7 +233,7 @@ export default function ReceiptScreen({ session, onLogout, onToast }) {
           <div className="card-heading">
             <div>
               <h2 id="receipt-form-title">Detail penerimaan</h2>
-              <p>Isi sesuai surat jalan atau nota dari pemasok.</p>
+              <p>Isi sesuai surat jalan atau nota.</p>
             </div>
           </div>
 
@@ -244,10 +243,9 @@ export default function ReceiptScreen({ session, onLogout, onToast }) {
 
           <form ref={formRef} className="receipt-form" onSubmit={handleSubmit} noValidate>
             <fieldset className="form-section">
-              <legend>Barang &amp; batch</legend>
+              <legend>Barang</legend>
               <p className="form-section-note">
-                Pilih barang aktif. Kode batch di bawah adalah pratinjau tampilan,
-                bukan kode final.
+                Pilih barang aktif yang diterima.
               </p>
               <div className="form-grid">
                 <div className="field field--full">
@@ -260,10 +258,7 @@ export default function ReceiptScreen({ session, onLogout, onToast }) {
                     onChange={(event) => updateField('itemId', event.target.value)}
                     aria-required="true"
                     aria-invalid={Boolean(fieldErrors.itemId)}
-                    aria-describedby={[
-                      selectedItem ? 'item-hint' : null,
-                      fieldErrors.itemId ? 'item-id-error' : null,
-                    ].filter(Boolean).join(' ') || undefined}
+                    aria-describedby={fieldErrors.itemId ? 'item-id-error' : undefined}
                   >
                     {itemsLoading ? (
                       <option value="">Memuat daftar barang aktif…</option>
@@ -278,45 +273,6 @@ export default function ReceiptScreen({ session, onLogout, onToast }) {
                     )}
                   </select>
                   {fieldErrors.itemId && <p className="field-error" id="item-id-error">{fieldErrors.itemId}</p>}
-                  {selectedItem && (
-                    <p className="field-hint" id="item-hint">
-                      Stok saat ini: <strong>{selectedItem.usableStock} {selectedItem.baseUnit}</strong> layak
-                      {' · '}
-                      {selectedItem.physicalStock} {selectedItem.baseUnit} fisik
-                      {quantityScale > 0 ? ` · ketelitian ${quantityScale} desimal` : ' · bilangan bulat'}.
-                    </p>
-                  )}
-                </div>
-
-                <div className="field field--full">
-                  <label htmlFor="batchCode">
-                    {savedBatchCode ? 'Kode batch tersimpan' : 'Pratinjau kode batch'}
-                  </label>
-                  <input
-                    id="batchCode"
-                    name="batchCode"
-                    type="text"
-                    autoComplete="off"
-                    className="input-locked"
-                    value={shownBatchCode}
-                    placeholder="Otomatis dibuat oleh sistem"
-                    readOnly
-                    title={shownBatchCode}
-                    aria-readonly="true"
-                    aria-invalid={Boolean(fieldErrors.batchCode)}
-                    aria-describedby={[
-                      'batch-code-hint',
-                      fieldErrors.batchCode ? 'batchCode-error' : null,
-                    ].filter(Boolean).join(' ')}
-                  />
-                  <p className="field-hint" id="batch-code-hint">
-                    {savedBatchCode
-                      ? 'Kode final dari server untuk penerimaan yang baru disimpan.'
-                      : 'Perkiraan tampilan saja. Server membuat kode final saat penerimaan disimpan.'}
-                  </p>
-                  {fieldErrors.batchCode && (
-                    <p className="field-error" id="batchCode-error">{fieldErrors.batchCode}</p>
-                  )}
                 </div>
               </div>
             </fieldset>
@@ -324,7 +280,7 @@ export default function ReceiptScreen({ session, onLogout, onToast }) {
             <fieldset className="form-section">
               <legend>Jumlah &amp; harga</legend>
               <p className="form-section-note">
-                Masukkan jumlah dalam satuan barang dan harga beli per satuan.
+                Masukkan jumlah dan harga beli per satuan.
               </p>
               <div className="form-grid">
                 <div className="field">
@@ -381,8 +337,7 @@ export default function ReceiptScreen({ session, onLogout, onToast }) {
             <fieldset className="form-section">
               <legend>Tanggal</legend>
               <p className="form-section-note">
-                Tanggal mengikuti waktu operasional WITA. Kedaluwarsa tidak boleh
-                mendahului tanggal masuk.
+                Kedaluwarsa tidak boleh mendahului tanggal masuk.
               </p>
               <div className="form-grid">
                 <div className="field">
@@ -421,13 +376,47 @@ export default function ReceiptScreen({ session, onLogout, onToast }) {
               </div>
             </fieldset>
 
+            <fieldset className="form-section">
+              <legend>Kode batch</legend>
+              <div className="field">
+                <label htmlFor="batchCode">
+                  {savedBatchCode ? 'Kode batch final' : 'Perkiraan kode batch'}
+                </label>
+                <input
+                  id="batchCode"
+                  name="batchCode"
+                  type="text"
+                  autoComplete="off"
+                  className="input-locked"
+                  value={shownBatchCode}
+                  placeholder="Dibuat otomatis saat disimpan"
+                  readOnly
+                  title={shownBatchCode}
+                  aria-readonly="true"
+                  aria-invalid={Boolean(fieldErrors.batchCode)}
+                  aria-describedby={[
+                    'batch-code-hint',
+                    fieldErrors.batchCode ? 'batchCode-error' : null,
+                  ].filter(Boolean).join(' ')}
+                />
+                <p className="field-hint" id="batch-code-hint">
+                  {savedBatchCode
+                    ? 'Kode final untuk penerimaan ini.'
+                    : 'Dibuat otomatis saat disimpan.'}
+                </p>
+                {fieldErrors.batchCode && (
+                  <p className="field-error" id="batchCode-error">{fieldErrors.batchCode}</p>
+                )}
+              </div>
+            </fieldset>
+
             <div className="form-actions">
               <button className="btn-primary" type="submit" disabled={submitting || !selectedItem}>
                 {submitting && <span className="spinner" aria-hidden="true" />}
                 {submitting ? 'Menyimpan…' : 'Simpan penerimaan'}
               </button>
               <p className="form-footnote">
-                Dilindungi Idempotency-Key &amp; transaksi atomik (1 batch + 1 riwayat).
+                Satu penerimaan menghasilkan satu batch dan satu catatan riwayat.
               </p>
             </div>
           </form>
@@ -467,7 +456,9 @@ export default function ReceiptScreen({ session, onLogout, onToast }) {
                   </dd>
                 </div>
               </dl>
-              <p className="balance-note">Angka saldo berasal langsung dari transaksi atomik server.</p>
+              <p className="balance-note">
+                Saldo setelah penyimpanan berasal dari respons server.
+              </p>
             </>
           ) : selectedItem ? (
             <>
@@ -493,14 +484,8 @@ export default function ReceiptScreen({ session, onLogout, onToast }) {
                 </div>
               </dl>
               <p className="balance-note">
-                Angka ini mengikuti daftar barang saat dimuat. Saldo setelah simpan
-                berasal dari respons server.
+                Saldo akhir muncul setelah penerimaan disimpan.
               </p>
-              <ol className="flow-list">
-                <li>Isi jumlah &amp; harga</li>
-                <li>Periksa tanggal batch</li>
-                <li>Simpan &amp; cocokkan saldo</li>
-              </ol>
             </>
           ) : (
             <>
@@ -512,11 +497,6 @@ export default function ReceiptScreen({ session, onLogout, onToast }) {
                 Pilih barang aktif untuk melihat stok saat ini. Saldo final muncul
                 setelah penerimaan disimpan.
               </p>
-              <ol className="flow-list">
-                <li>Pilih barang aktif</li>
-                <li>Isi detail batch &amp; harga</li>
-                <li>Simpan &amp; periksa saldo</li>
-              </ol>
             </>
           )}
         </aside>

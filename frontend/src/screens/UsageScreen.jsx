@@ -53,7 +53,7 @@ export default function UsageScreen({ session, onToast }) {
       if (err instanceof ApiError && err.status === 401) return;
       setItemsError(
         err instanceof NetworkError
-          ? 'Tidak dapat terhubung ke server.'
+          ? 'Tidak dapat terhubung. Periksa koneksi lalu coba lagi.'
           : 'Gagal memuat daftar barang aktif.',
       );
     } finally {
@@ -145,7 +145,7 @@ export default function UsageScreen({ session, onToast }) {
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) return;
       if (err instanceof NetworkError) {
-        setFormError('Koneksi terputus. Kirim ulang dengan tombol Catat pemakaian FEFO untuk memakai Idempotency-Key yang sama.');
+        setFormError('Koneksi terputus. Kirim ulang dengan tombol Catat pemakaian FEFO; percobaan ulang tidak menggandakan data.');
       } else if (err instanceof ApiError) {
         if (err.status < 500) pendingKeyRef.current = null;
         if (err.status === 400 && err.fields) {
@@ -177,8 +177,7 @@ export default function UsageScreen({ session, onToast }) {
         <div>
           <h1>Pemakaian stok (FEFO)</h1>
           <p className="lede">
-            Sistem memotong batch layak dengan kedaluwarsa terdekat dan menolak jika
-            stok layak kurang.
+            Barang yang paling dekat kedaluwarsa dipakai lebih dulu.
           </p>
         </div>
       </div>
@@ -188,8 +187,8 @@ export default function UsageScreen({ session, onToast }) {
           <section className="card form-card" aria-labelledby="usage-form-title">
             <div className="card-heading">
               <div>
-                <h2 id="usage-form-title">Catat pemakaian barang</h2>
-                <p>Batch kedaluwarsa otomatis dilewati oleh aturan FEFO.</p>
+                <h2 id="usage-form-title">Catat pemakaian</h2>
+                <p>Batch yang sudah kedaluwarsa dilewati.</p>
               </div>
             </div>
 
@@ -198,9 +197,9 @@ export default function UsageScreen({ session, onToast }) {
 
             <form ref={formRef} className="stack-form" onSubmit={handleSubmit} noValidate>
               <fieldset className="form-section">
-                <legend>Barang &amp; stok</legend>
+                <legend>Barang</legend>
                 <p className="form-section-note">
-                  Pilih barang aktif. Stok layak adalah jumlah yang boleh dipakai FEFO.
+                  Pilih barang aktif yang akan dipakai.
                 </p>
                 <div className="field">
                   <label htmlFor="usage-item">Barang<span className="req" aria-hidden="true">*</span></label>
@@ -235,20 +234,13 @@ export default function UsageScreen({ session, onToast }) {
                     )}
                   </select>
                   {fieldErrors.itemId && <p className="field-error" id="usage-item-error">{fieldErrors.itemId}</p>}
-                  {selectedItem && (
-                    <p className="field-hint">
-                      Stok layak tersedia: <strong>{usableStock} {unit}</strong> · total fisik: {physicalStock} {unit}
-                      {expiredRemainingCount > 0 && ` · ${expiredRemainingCount} batch kedaluwarsa dilewati`}.
-                    </p>
-                  )}
                 </div>
               </fieldset>
 
               <fieldset className="form-section">
                 <legend>Jumlah pemakaian</legend>
                 <p className="form-section-note">
-                  Jumlah ini akan dipotong lintas batch oleh server. Periksa pratinjau
-                  urutan sebelum menyimpan.
+                  Jumlah dipotong dari batch yang paling dekat kedaluwarsa.
                 </p>
                 <div className="field">
                   <label htmlFor="usage-qty">Jumlah<span className="req" aria-hidden="true">*</span></label>
@@ -291,6 +283,44 @@ export default function UsageScreen({ session, onToast }) {
                 </div>
               </fieldset>
 
+              <section className="form-subsection" aria-labelledby="fefo-preview-title">
+                <div className="form-subsection-head">
+                  <h3 id="fefo-preview-title">Perkiraan urutan pemakaian</h3>
+                  <p>Perkiraan saja. Urutan final dihitung saat disimpan.</p>
+                </div>
+
+                {batchLoading ? (
+                  <div className="loading-panel loading-panel--compact" role="status">
+                    <span className="spinner spinner--dark" aria-hidden="true" />
+                    <span>Memuat urutan batch…</span>
+                  </div>
+                ) : usableBatches.length === 0 ? (
+                  <div className="empty-state empty-state--compact">
+                    <strong>Tidak ada batch layak tersedia.</strong>
+                    <p>Tambahkan stok melalui menu Stok Masuk terlebih dahulu.</p>
+                  </div>
+                ) : (
+                  <ol className="fefo-preview-list">
+                    {usableBatches.map((batch, index) => {
+                      const statusMeta = getBatchStatusMeta(batch.status);
+                      return (
+                        <li key={batch.id} className="fefo-preview-item">
+                          <span className="fefo-rank">#{index + 1}</span>
+                          <div className="fefo-preview-meta">
+                            <strong className="batch-code" title={batch.batchCode}>{batch.batchCode}</strong>
+                            <span>Kedaluwarsa {formatDateId(batch.expiresOn)}</span>
+                          </div>
+                          <span className={`badge badge--${statusMeta.tone}`}>{statusMeta.label}</span>
+                          <strong className="fefo-qty">
+                            {batch.remainingQuantity} {unit}
+                          </strong>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
+              </section>
+
               <button
                 type="submit"
                 className="btn-primary"
@@ -300,50 +330,6 @@ export default function UsageScreen({ session, onToast }) {
                 {submitting ? 'Memproses FEFO…' : 'Catat pemakaian FEFO'}
               </button>
             </form>
-          </section>
-
-          {/* Pratinjau urutan batch FEFO */}
-          <section className="card panel-card" aria-labelledby="fefo-preview-title">
-            <div className="panel-header">
-              <div>
-                <h2 id="fefo-preview-title">Pratinjau urutan batch FEFO</h2>
-                <p>
-                  Urutan perkiraan berdasarkan kedaluwarsa terdekat. Alokasi final
-                  dihitung server saat pemakaian disimpan.
-                </p>
-              </div>
-            </div>
-
-            {batchLoading ? (
-              <div className="loading-panel" role="status">
-                <span className="spinner spinner--dark" aria-hidden="true" />
-                <span>Memuat urutan batch…</span>
-              </div>
-            ) : usableBatches.length === 0 ? (
-              <div className="empty-state">
-                <strong>Tidak ada batch layak tersedia.</strong>
-                <p>Tambahkan stok melalui menu Stok Masuk terlebih dahulu.</p>
-              </div>
-            ) : (
-              <ol className="fefo-preview-list">
-                {usableBatches.map((batch, index) => {
-                  const statusMeta = getBatchStatusMeta(batch.status);
-                  return (
-                    <li key={batch.id} className="fefo-preview-item">
-                      <span className="fefo-rank">#{index + 1}</span>
-                      <div className="fefo-preview-meta">
-                        <strong className="mono">{batch.batchCode}</strong>
-                        <span>Kedaluwarsa {formatDateId(batch.expiresOn)}</span>
-                      </div>
-                      <span className={`badge badge--${statusMeta.tone}`}>{statusMeta.label}</span>
-                      <strong className="fefo-qty">
-                        {batch.remainingQuantity} {unit}
-                      </strong>
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
           </section>
         </div>
 
@@ -368,8 +354,8 @@ export default function UsageScreen({ session, onToast }) {
                 {lastResult.allocations.map((alloc) => (
                   <li key={alloc.batchId}>
                     <div>
-                      <strong className="mono">{alloc.batchCode}</strong>
-                      <span>Exp {formatDateId(alloc.expiresOn)} · sisa {alloc.remainingQuantity}</span>
+                      <strong className="batch-code" title={alloc.batchCode}>{alloc.batchCode}</strong>
+                      <span>Kedaluwarsa {formatDateId(alloc.expiresOn)} · sisa {alloc.remainingQuantity}</span>
                     </div>
                     <strong className="allocation-delta">-{alloc.quantityUsed} {lastResult.unit}</strong>
                   </li>
@@ -417,14 +403,8 @@ export default function UsageScreen({ session, onToast }) {
                 </div>
               </dl>
               <p className="balance-note">
-                Pratinjau batch mengikuti data saat ini. Alokasi dan saldo akhir
-                ditentukan server saat pemakaian disimpan.
+                Urutan dan saldo akhir ditentukan saat pemakaian disimpan.
               </p>
-              <ol className="flow-list">
-                <li>Pilih barang aktif</li>
-                <li>Periksa urutan batch FEFO</li>
-                <li>Masukkan jumlah &amp; simpan</li>
-              </ol>
             </>
           ) : (
             <>
@@ -436,11 +416,6 @@ export default function UsageScreen({ session, onToast }) {
                 Setelah disimpan, rincian potongan per batch dan saldo terbaru akan
                 muncul di sini.
               </p>
-              <ol className="flow-list">
-                <li>Pilih barang aktif</li>
-                <li>Periksa urutan batch FEFO</li>
-                <li>Masukkan jumlah &amp; simpan</li>
-              </ol>
             </>
           )}
         </aside>

@@ -1,11 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, NetworkError, getDashboard } from '../api.js';
-import { formatDateId, formatRupiah } from '../format.js';
+import { formatDateId, formatRupiah, expiryWindowLabel, splitBatchCode } from '../format.js';
 import { stockLevelPercent } from '../stock.js';
 import Icon from '../components/Icon.jsx';
 
 function stockTone(usableStock) {
   return Number(usableStock) === 0 ? 'danger' : 'warning';
+}
+
+function BatchCode({ code }) {
+  const { prefix, suffix } = splitBatchCode(code);
+  return (
+    <span className="batch-code" title={code}>
+      {prefix}
+      {suffix && <span className="batch-code-tail">{suffix}</span>}
+    </span>
+  );
 }
 
 export default function DashboardScreen({ session, onNavigate, onOpenItemBatches, onToast }) {
@@ -24,7 +34,7 @@ export default function DashboardScreen({ session, onNavigate, onOpenItemBatches
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) return;
       const message = err instanceof NetworkError
-        ? 'Tidak dapat terhubung ke server. Pastikan backend berjalan di port 3000.'
+        ? 'Tidak dapat terhubung. Periksa koneksi lalu coba lagi.'
         : 'Gagal memuat data dashboard. Coba muat ulang.';
       setError(message);
       if (silent && onToast) {
@@ -58,15 +68,15 @@ export default function DashboardScreen({ session, onNavigate, onOpenItemBatches
 
         <div className="heading-actions">
           <label className="inline-select">
-            <span>Ambang peringatan</span>
+            <span>Peringatan kedaluwarsa</span>
             <select
               value={days}
               onChange={(event) => setDays(Number(event.target.value))}
-              aria-label="Ambang hari mendekati kedaluwarsa"
+              aria-label="Peringatan kedaluwarsa, jumlah hari sebelum jatuh tempo"
             >
-              <option value={3}>H-3 (Standar SRS)</option>
-              <option value={7}>H-7 (Mingguan)</option>
-              <option value={14}>H-14 (2 Minggu)</option>
+              <option value={3}>{expiryWindowLabel(3)}</option>
+              <option value={7}>{expiryWindowLabel(7)}</option>
+              <option value={14}>{expiryWindowLabel(14)}</option>
             </select>
           </label>
           <button
@@ -117,7 +127,7 @@ export default function DashboardScreen({ session, onNavigate, onOpenItemBatches
             <div className={`summary-metric${(summary?.expiringSoonCount ?? 0) > 0 ? ' summary-metric--warning' : ''}`}>
               <span className="summary-label">Mendekati kedaluwarsa</span>
               <span className="summary-value">{summary?.expiringSoonCount ?? 0}</span>
-              <span className="summary-note">batch dalam {days} hari</span>
+              <span className="summary-note">batch dalam {expiryWindowLabel(days)}</span>
             </div>
             <div className={`summary-metric${(summary?.expiredRemainingCount ?? 0) > 0 ? ' summary-metric--danger' : ''}`}>
               <span className="summary-label">Kedaluwarsa bersisa</span>
@@ -139,8 +149,8 @@ export default function DashboardScreen({ session, onNavigate, onOpenItemBatches
                       <span className="status-label status-label--danger">Perlu dibuang</span>
                     </div>
                     <p>
-                      Stok ini tidak dihitung sebagai stok layak FEFO. Catat pembuangan
-                      agar saldo fisik kembali akurat.
+                      Stok ini sudah tidak layak dipakai. Catat pembuangan agar saldo
+                      fisik kembali akurat.
                     </p>
                   </div>
                   <div className="section-head-actions">
@@ -160,8 +170,8 @@ export default function DashboardScreen({ session, onNavigate, onOpenItemBatches
                     <caption className="sr-only">Batch kedaluwarsa masih bersisa</caption>
                     <thead>
                       <tr>
-                        <th scope="col">Batch</th>
                         <th scope="col">Barang</th>
+                        <th scope="col">Batch</th>
                         <th scope="col">Kedaluwarsa</th>
                         <th scope="col">Sisa fisik</th>
                         {isAdmin && <th scope="col">Harga beli</th>}
@@ -171,10 +181,12 @@ export default function DashboardScreen({ session, onNavigate, onOpenItemBatches
                     <tbody>
                       {expiredBatches.map((batch) => (
                         <tr key={batch.id}>
-                          <td className="mono">{batch.batchCode}</td>
                           <td>
                             <strong>{batch.itemName}</strong>
                             <span className="sub-cell mono">{batch.itemCode}</span>
+                          </td>
+                          <td className="batch-code-cell">
+                            <BatchCode code={batch.batchCode} />
                           </td>
                           <td className="nowrap">{formatDateId(batch.expiresOn)}</td>
                           <td className="nowrap">
@@ -216,7 +228,7 @@ export default function DashboardScreen({ session, onNavigate, onOpenItemBatches
                         )}
                         <div>
                           <span>Batch</span>
-                          <strong className="mono">{batch.batchCode}</strong>
+                          <BatchCode code={batch.batchCode} />
                         </div>
                       </div>
                       <div className="mobile-row-foot">
@@ -243,13 +255,13 @@ export default function DashboardScreen({ session, onNavigate, onOpenItemBatches
               <div className="section-head">
                 <div>
                   <div className="section-title-row">
-                    <h2 id="expiring-heading">Mendekati kedaluwarsa (H-{days})</h2>
+                    <h2 id="expiring-heading">Mendekati kedaluwarsa</h2>
                     <span className="status-label status-label--warning">
                       {expiringSoonBatches.length} batch
                     </span>
                   </div>
                   <p>
-                    Batch layak yang jatuh tempo dalam {days} hari ke depan,
+                    Batch layak yang jatuh tempo dalam {expiryWindowLabel(days)} ke depan,
                     terurut dari yang paling dekat.
                   </p>
                 </div>
@@ -268,7 +280,7 @@ export default function DashboardScreen({ session, onNavigate, onOpenItemBatches
               {expiringSoonBatches.length === 0 ? (
                 <div className="empty-state">
                   <strong>Tidak ada batch mendekati kedaluwarsa.</strong>
-                  <p>Belum ada batch yang jatuh tempo dalam {days} hari ke depan.</p>
+                  <p>Belum ada batch yang jatuh tempo dalam {expiryWindowLabel(days)} ke depan.</p>
                 </div>
               ) : (
                 <>
@@ -277,8 +289,8 @@ export default function DashboardScreen({ session, onNavigate, onOpenItemBatches
                       <caption className="sr-only">Batch mendekati kedaluwarsa</caption>
                       <thead>
                         <tr>
-                          <th scope="col">Batch</th>
                           <th scope="col">Barang</th>
+                          <th scope="col">Batch</th>
                           <th scope="col">Kedaluwarsa</th>
                           <th scope="col">Sisa layak</th>
                           {isAdmin && <th scope="col">Harga beli</th>}
@@ -288,10 +300,12 @@ export default function DashboardScreen({ session, onNavigate, onOpenItemBatches
                       <tbody>
                         {expiringSoonBatches.map((batch) => (
                           <tr key={batch.id}>
-                            <td className="mono">{batch.batchCode}</td>
                             <td>
                               <strong>{batch.itemName}</strong>
                               <span className="sub-cell mono">{batch.itemCode}</span>
+                            </td>
+                            <td className="batch-code-cell">
+                              <BatchCode code={batch.batchCode} />
                             </td>
                             <td className="nowrap">{formatDateId(batch.expiresOn)}</td>
                             <td className="nowrap">
@@ -300,7 +314,7 @@ export default function DashboardScreen({ session, onNavigate, onOpenItemBatches
                             {isAdmin && <td className="nowrap">{formatRupiah(batch.unitCost)}</td>}
                             <td>
                               <span className="badge badge--warning">
-                                {batch.daysUntilExpiry === 0 ? 'Hari ini (H-0)' : `H-${batch.daysUntilExpiry}`}
+                                {batch.daysUntilExpiry === 0 ? 'Hari ini' : `${batch.daysUntilExpiry} hari lagi`}
                               </span>
                             </td>
                           </tr>
@@ -333,12 +347,12 @@ export default function DashboardScreen({ session, onNavigate, onOpenItemBatches
                           )}
                           <div>
                             <span>Batch</span>
-                            <strong className="mono">{batch.batchCode}</strong>
+                            <BatchCode code={batch.batchCode} />
                           </div>
                         </div>
                         <div className="mobile-row-foot">
                           <span className="badge badge--warning">
-                            {batch.daysUntilExpiry === 0 ? 'Hari ini (H-0)' : `H-${batch.daysUntilExpiry}`}
+                            {batch.daysUntilExpiry === 0 ? 'Hari ini' : `${batch.daysUntilExpiry} hari lagi`}
                           </span>
                           <button
                             type="button"

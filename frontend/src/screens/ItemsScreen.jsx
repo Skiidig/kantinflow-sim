@@ -111,7 +111,7 @@ export default function ItemsScreen({
       if (err instanceof ApiError && err.status === 401) return;
       setError(
         err instanceof NetworkError
-          ? 'Tidak dapat terhubung ke server. Pastikan backend berjalan di port 3000.'
+          ? 'Tidak dapat terhubung. Periksa koneksi lalu coba lagi.'
           : 'Gagal memuat daftar barang.',
       );
     } finally {
@@ -134,7 +134,7 @@ export default function ItemsScreen({
       if (err instanceof ApiError && err.status === 401) return;
       setBatchError(
         err instanceof NetworkError
-          ? 'Tidak dapat terhubung ke server.'
+          ? 'Tidak dapat terhubung. Periksa koneksi lalu coba lagi.'
           : 'Gagal memuat daftar batch barang ini.',
       );
     } finally {
@@ -244,7 +244,7 @@ export default function ItemsScreen({
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) return;
       if (err instanceof NetworkError) {
-        setFormError('Tidak dapat terhubung ke server.');
+        setFormError('Tidak dapat terhubung. Periksa koneksi lalu coba lagi.');
       } else if (err instanceof ApiError) {
         if (err.fields) {
           focusRequestedRef.current = true;
@@ -298,7 +298,7 @@ export default function ItemsScreen({
           type: 'error',
           title: 'Aksi gagal',
           message: err instanceof NetworkError
-            ? 'Koneksi ke server terputus.'
+            ? 'Koneksi terputus.'
             : 'Gagal menghapus atau mengarsipkan barang.',
         });
       }
@@ -357,7 +357,7 @@ export default function ItemsScreen({
               type="search"
               value={searchInput}
               onChange={(event) => setSearchInput(event.target.value)}
-              placeholder="Contoh: Susu Kotak atau SUSU-01"
+              placeholder="Cari nama atau kode"
             />
           </div>
 
@@ -460,7 +460,6 @@ export default function ItemsScreen({
                 <thead>
                   <tr>
                     <th scope="col">Barang</th>
-                    <th scope="col">Satuan</th>
                     <th scope="col">Stok layak / minimum</th>
                     <th scope="col">Stok fisik</th>
                     <th scope="col">Status</th>
@@ -478,12 +477,13 @@ export default function ItemsScreen({
                       >
                         <td data-label="Barang">
                           <strong>{item.name}</strong>
-                          <span className="sub-cell mono">{item.code}</span>
-                          {item.quantityScale > 0 && (
-                            <span className="sub-cell">Desimal {item.quantityScale} digit</span>
-                          )}
+                          <span className="sub-cell">
+                            <span className="mono">{item.code}</span>
+                            {item.quantityScale > 0 && (
+                              <span> · {item.quantityScale} desimal</span>
+                            )}
+                          </span>
                         </td>
-                        <td data-label="Satuan">{item.baseUnit}</td>
                         <td data-label="Stok layak / minimum">
                           <div className={`stock-level stock-level--${item.isLowStock ? tone : 'success'}`}>
                             <span className="stock-level-text">
@@ -538,10 +538,10 @@ export default function ItemsScreen({
                                   <button
                                     type="button"
                                     className="btn-table btn-table--danger"
-                                    aria-label={`Hapus / Arsip ${item.name}`}
+                                    aria-label={`Hapus atau arsipkan ${item.name}`}
                                     onClick={() => setConfirmItem(item)}
                                   >
-                                    Hapus / Arsip
+                                    Hapus/Arsip
                                   </button>
                                 ) : (
                                   <button

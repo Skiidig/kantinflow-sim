@@ -180,7 +180,7 @@ export default function AppShell({ session, currentPath, onNavigate, onLogout, c
         <div className="sidebar-top">
           <div className="brand-lockup">
             <span className="brand-mark" aria-hidden="true">KF</span>
-            <span className="brand-name">KantinFlow <em>SIM</em></span>
+            <span className="brand-name">KantinFlow</span>
           </div>
           <button
             ref={sidebarCloseRef}
@@ -275,7 +275,7 @@ export default function AppShell({ session, currentPath, onNavigate, onLogout, c
         </main>
 
         <footer className="app-footer">
-          KantinFlow SIM · Sistem Informasi Pengelolaan Stok &amp; Kedaluwarsa Kantin
+          KantinFlow · Pengelolaan stok dan kedaluwarsa kantin
         </footer>
       </div>
 

@@ -43,7 +43,7 @@ export default function LoginScreen({ onLogin, notice }) {
 
     const nextErrors = {};
     if (!email.trim()) nextErrors.email = 'Email wajib diisi';
-    if (!password) nextErrors.password = 'Password wajib diisi';
+    if (!password) nextErrors.password = 'Kata sandi wajib diisi';
     focusRequestedRef.current = Object.keys(nextErrors).length > 0;
     setFieldErrors(nextErrors);
     setFormError('');
@@ -55,7 +55,7 @@ export default function LoginScreen({ onLogin, notice }) {
       onLogin(data);
     } catch (error) {
       if (error instanceof NetworkError) {
-        setFormError('Tidak dapat terhubung ke server. Pastikan backend berjalan di port 3000.');
+        setFormError('Tidak dapat terhubung. Periksa koneksi lalu coba lagi.');
       } else if (error instanceof ApiError) {
         if (error.status === 429) {
           const seconds = parseRetryAfter(error.retryAfter);
@@ -64,7 +64,7 @@ export default function LoginScreen({ onLogin, notice }) {
           setFieldErrors({});
           setFormError('');
         } else if (error.status === 401) {
-          setFormError('Email atau password salah.');
+          setFormError('Email atau kata sandi salah.');
         } else if (error.fields) {
           focusRequestedRef.current = true;
           setFieldErrors(error.fields);
@@ -83,10 +83,10 @@ export default function LoginScreen({ onLogin, notice }) {
     <main className="login-page">
       <div className="login-stack">
         <div className="login-shell">
-          <aside className="login-aside" aria-label="Tentang KantinFlow SIM">
+          <aside className="login-aside" aria-label="Tentang KantinFlow">
             <div className="brand-lockup">
               <span className="brand-mark" aria-hidden="true">KF</span>
-              <span className="brand-name">KantinFlow <em>SIM</em></span>
+              <span className="brand-name">KantinFlow</span>
             </div>
 
             <div className="login-aside-copy">
@@ -107,7 +107,7 @@ export default function LoginScreen({ onLogin, notice }) {
 
           <section className="login-card" aria-labelledby="login-title">
             <h1 id="login-title" tabIndex={-1}>Masuk ke KantinFlow</h1>
-            <p className="lede">Gunakan akun admin atau petugas yang diberikan pengelola kantin.</p>
+            <p className="lede">Gunakan akun admin atau petugas dari pengelola kantin.</p>
 
             {notice && (
               <div className="notice notice--info" role="status">
@@ -144,7 +144,7 @@ export default function LoginScreen({ onLogin, notice }) {
               </div>
 
               <div className="field">
-                <label htmlFor="password">Password<span className="req" aria-hidden="true">*</span></label>
+                <label htmlFor="password">Kata sandi<span className="req" aria-hidden="true">*</span></label>
                 <input
                   id="password"
                   name="password"
@@ -155,7 +155,7 @@ export default function LoginScreen({ onLogin, notice }) {
                     setPassword(event.target.value);
                     clearFieldError('password');
                   }}
-                  placeholder="Masukkan password"
+                  placeholder="Masukkan kata sandi"
                   aria-required="true"
                   aria-invalid={Boolean(fieldErrors.password)}
                   aria-describedby={fieldErrors.password ? 'password-error' : undefined}
@@ -174,13 +174,13 @@ export default function LoginScreen({ onLogin, notice }) {
             {import.meta.env.DEV && (
               <p className="dev-hint">
                 Akun demo: <strong>{import.meta.env.VITE_DEMO_EMAIL || 'petugas@kantinflow.local'}</strong>.
-                Password ada di <code>backend/.env</code>.
+                Kata sandi ada di <code>backend/.env</code>.
               </p>
             )}
           </section>
         </div>
 
-        <p className="login-foot">KantinFlow SIM · Pengelolaan stok &amp; kedaluwarsa kantin</p>
+        <p className="login-foot">KantinFlow · Pengelolaan stok &amp; kedaluwarsa kantin</p>
       </div>
     </main>
   );

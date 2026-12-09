@@ -118,12 +118,23 @@ export function getRoleLabel(role) {
   return role || 'Pengguna';
 }
 
+export function expiryWindowLabel(days) {
+  return `${days} hari`;
+}
+
+export function splitBatchCode(code) {
+  const value = String(code ?? '');
+  const match = /^(.*?)(-\d{8}-\d{4}(?:-\d+)?)$/u.exec(value);
+  if (!match) return { prefix: value, suffix: '' };
+  return { prefix: match[1], suffix: match[2] };
+}
+
 export function getBatchStatusMeta(status) {
   switch (status) {
     case 'LAYAK':
       return { label: 'Layak', tone: 'success' };
     case 'MENDEKATI_KEDALUWARSA':
-      return { label: 'Mendekati H-3', tone: 'warning' };
+      return { label: 'Mendekati kedaluwarsa', tone: 'warning' };
     case 'KEDALUWARSA':
       return { label: 'Kedaluwarsa', tone: 'danger' };
     case 'HABIS':
