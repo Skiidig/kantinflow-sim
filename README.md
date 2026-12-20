@@ -3,12 +3,12 @@
 **Canteen inventory and expiry management system** — a full-stack web app for batch-level stock, atomic FEFO allocation, H-3 expiry alerts, and waste-cost reporting.
 
 [![Live application](https://img.shields.io/badge/Live_app-Vercel-000000?style=flat-square&logo=vercel&logoColor=white)](https://kantinflow-sim.vercel.app/)
-[![Release d01c6db](https://img.shields.io/badge/Release-d01c6db-004635?style=flat-square)](https://github.com/Skiidig/kantinflow-sim/commit/d01c6db)
+[![Release 757ae6a](https://img.shields.io/badge/Release-757ae6a-004635?style=flat-square)](https://github.com/Skiidig/kantinflow-sim/commit/757ae6a)
 [![Regression tests](https://img.shields.io/badge/Tests-49_FE_pass_%2F_52_BE_pass-004635?style=flat-square)](#testing-and-verification)
 
 **Live application:** [https://kantinflow-sim.vercel.app/](https://kantinflow-sim.vercel.app/) — sign-in required; no public production credentials are distributed in this repository. See [Local development](#local-development) for an isolated demo with synthetic data.
 
-> **Scope:** KantinFlow **SIM** is this React/Vite + Express + MongoDB web application. It is separate from **KantinFlow PBO**, a Java desktop implementation with its own codebase, architecture, and API. The available SRS/SDS DOCX files belong to the PBO project and are not SIM requirements documents; see [`docs/SRS-SDS-TRACEABILITY.md`](docs/SRS-SDS-TRACEABILITY.md).
+> **Scope:** KantinFlow **SIM** is this React/Vite + Express + MongoDB web application. It is separate from **KantinFlow PBO**, a Java desktop implementation with its own codebase, architecture, and API. The active SIM SRS/SDS is `KantinFlow SRS SDS.docx` at the repository root (status IDENTIFIED; see [`docs/SRS-SDS-TRACEABILITY.md`](docs/SRS-SDS-TRACEABILITY.md)). The document is kept untracked in git and is not modified by release commits; a separate KantinFlow PBO (Java desktop) project has its own codebase and documents.
 
 ---
 
