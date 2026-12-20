@@ -3,8 +3,8 @@
 **Canteen inventory and expiry management system** — a full-stack web app for batch-level stock, atomic FEFO allocation, H-3 expiry alerts, and waste-cost reporting.
 
 [![Live application](https://img.shields.io/badge/Live_app-Vercel-000000?style=flat-square&logo=vercel&logoColor=white)](https://kantinflow-sim.vercel.app/)
-[![Release 962e5aa](https://img.shields.io/badge/Release-962e5aa-004635?style=flat-square)](https://github.com/Skiidig/kantinflow-sim/commit/962e5aa)
-[![Regression tests](https://img.shields.io/badge/Tests-34_FE_%2F_54_BE-004635?style=flat-square)](#testing-and-verification)
+[![Release d01c6db](https://img.shields.io/badge/Release-d01c6db-004635?style=flat-square)](https://github.com/Skiidig/kantinflow-sim/commit/d01c6db)
+[![Regression tests](https://img.shields.io/badge/Tests-49_FE_pass_%2F_52_BE_pass-004635?style=flat-square)](#testing-and-verification)
 
 **Live application:** [https://kantinflow-sim.vercel.app/](https://kantinflow-sim.vercel.app/) — sign-in required; no public production credentials are distributed in this repository. See [Local development](#local-development) for an isolated demo with synthetic data.
 
@@ -50,6 +50,7 @@ The application runs as a Vite SPA and a stateless Express REST API backed by a 
 - **Expiry and low-stock monitoring.** The dashboard summarizes active items, low-stock items, near-expiry batches (H-3 by default; H-7/H-14 selectable), and expired batches awaiting disposal.
 - **Idempotent writes and audit trail.** Receipts, usages, and disposals require an `Idempotency-Key` hashed with a canonical SHA-256 payload; retries replay the original response and conflicting payloads return `409`. Batch codes are generated server-side in WITA. A chronological ledger records every movement, with cost fields omitted for *Petugas*.
 - **Disposal and waste-cost reporting.** Per-batch disposal prioritizes expired stock, requires a reason, and blocks archived items. Admin-only reports aggregate waste quantity and IDR cost by item, reason, and event.
+- **CSV/PDF export.** Transaction history and the disposal report can be exported from the UI following the active filters (UTF-8 CSV with spreadsheet formula guard; PDF via jsPDF, loaded lazily on demand). Transaction export fetches all filtered pages up to 50,000 rows, and exported costs follow the same server-side role redaction as the screens.
 - **Accessible responsive UI.** One stylesheet, no CSS framework runtime. Desktop sidebar, mobile drawer and bottom navigation, keyboard focus handling, and a persisted light/dark theme using the final KantinFlow brand.
 
 ---
@@ -102,7 +103,7 @@ flowchart LR
 | `GET /transactions` | `admin`, `petugas` | Paginated audit trail; costs admin-only |
 | `GET /reports/disposals` | `admin` | Waste quantity and cost aggregation |
 
-Full contracts are in [`backend/README.md`](backend/README.md) and the 19-request [Postman collection](docs/kantinflow.postman_collection.json).
+Full contracts are in [`backend/README.md`](backend/README.md) and the 21-request [Postman collection](docs/kantinflow.postman_collection.json).
 
 ---
 
@@ -174,11 +175,11 @@ npm.cmd run test:frontend
 npm.cmd run build:frontend
 ```
 
-**Verified on 2026-12-09 for release `962e5aa`:**
+**Verified on 2026-12-20 for commit `d01c6db` plus the scoped local hardening fixes in the same change set (pending push):**
 
-- **Frontend:** 34/34 tests pass (formatting, WITA dates, idempotency, logout classification, rate-limit parsing, stock indicators, filter state, disposal error targeting, theme persistence).
-- **Backend:** 54/54 tests pass, including both previously skipped standalone-MongoDB checks. Coverage includes authentication/throttling, revocation, user management, item lifecycle, FEFO ordering and server-date authority, receipts, idempotency replay and rollback, batch-code guards, usages, disposals, waste reports, CORS/health, timezone consistency, and the RBAC matrix.
-- **Production build:** pass — HTML 1.70 kB (0.78 kB gzip), CSS 63.42 kB (11.57 kB gzip), JS 349.55 kB (97.45 kB gzip).
+- **Frontend:** 49/49 tests pass (formatting, WITA dates, idempotency, logout classification, rate-limit parsing, stock indicators, filter state, disposal error targeting, theme persistence, and CSV/PDF export builders).
+- **Backend:** 52 pass + 2 skipped of 54 tests (the two standalone-MongoDB fixture checks are skipped in this environment). Coverage includes authentication/throttling, revocation, user management, item lifecycle, FEFO ordering and server-date authority, receipts, idempotency replay and rollback, batch-code guards, usages, disposals, waste reports, CORS/health, timezone consistency, and the RBAC matrix.
+- **Production build:** pass — 243 modules transformed; HTML 1.70 kB (0.78 kB gzip), CSS 63.42 kB (11.57 kB gzip), main JS 356.86 kB (100.39 kB gzip) with the jsPDF/export chunks lazy-loaded separately on export.
 - **Manual browser probes** covered login, focus handling, modals, responsive layouts, cost redaction, and logout. There is **no automated Playwright/E2E suite, axe scan, or Lighthouse certification**; these were manual checks, not WCAG certification.
 
 Historical local benchmark figures are not reproduced here. The benchmark was not re-run for this final release, and results vary by hardware and network.
@@ -189,7 +190,7 @@ Historical local benchmark figures are not reproduced here. The benchmark was no
 
 Frontend and backend are separate origins. Configure `VITE_API_BASE_URL` to the deployed backend origin; an empty value only works with the local Vite proxy. The backend requires a writable MongoDB replica-set primary and fails closed on standalone MongoDB. Startup verifies required unique/TTL indexes; the deployment user needs `createIndex` and `listIndexes`. Legacy duplicate batch codes still fail closed with `503 BATCH_CODE_DUPLICATES`; remediation requires owner approval and no automatic rename or merge is performed. See [`docs/DEPLOYMENT_RUNBOOK.md`](docs/DEPLOYMENT_RUNBOOK.md).
 
-As of **2026-12-09**, release `962e5aa` was pushed, the documented duplicate batch-code remediation was applied, and both Vercel aliases were promoted to that commit. Earlier checks observed the SPA returning HTML and the separate backend `/api/v1/health` returning `{"status":"ok"}`; these are liveness checks only.
+As of **2026-12-09**, release `962e5aa` was pushed, the documented duplicate batch-code remediation was applied, and both Vercel aliases were promoted to that commit. Earlier checks observed the SPA returning HTML and the separate backend `/api/v1/health` returning `{"status":"ok"}`; these are liveness checks only. Commit `d01c6db` (CSV/PDF export) and the subsequent scoped local fixes had not been promoted to the production aliases as of 2026-12-20; the verdict below is unchanged.
 
 **Last recorded production verdict:** `PRODUCTION_ACTIVATION_STAGED — PROTECTED UI VERIFICATION BLOCKED`.
 
@@ -205,7 +206,7 @@ Remaining verification limits:
 
 - The portable MongoDB helper is Windows/PowerShell specific; other platforms need their own replica-set URI.
 - Session tokens live in `sessionStorage` for 8 hours by default. Legacy tokens without `jti` and local-only logout when the auth store is unreachable may remain valid until natural expiry.
-- Self-service password reset, UI password updates, scheduled notifications, and CSV/PDF exports are not implemented.
+- Self-service password reset, UI password updates, and scheduled notifications are not implemented. Item pickers load the first 100 active items by name; larger catalogs still need server-side search in those pickers.
 - No automated E2E, axe, or Lighthouse suite exists; browser verification was manual.
 - The interface and validation messages are in Indonesian to match the canteen operating context.
 - SIM-specific SRS/SDS traceability is **blocked**; the available DOCX files describe the separate PBO project.
@@ -219,9 +220,9 @@ Remaining verification limits:
 - [Demo walkthrough](docs/DEMO_GUIDE.md)
 - [Deployment preflight and rollback runbook](docs/DEPLOYMENT_RUNBOOK.md)
 - [SRS/SDS traceability status](docs/SRS-SDS-TRACEABILITY.md)
-- [Postman collection v2.1 (19 requests)](docs/kantinflow.postman_collection.json)
+- [Postman collection v2.1 (21 requests)](docs/kantinflow.postman_collection.json)
 
-Older engineering reports describe earlier release candidates; the figures above reflect the final `962e5aa` release.
+Older engineering reports describe earlier release candidates; the figures above reflect commit `d01c6db` plus the scoped local fixes described above.
 
 ---
 

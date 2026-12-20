@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "a6f7e82d-4c8d-4d6e-9c52-8d93c4f1e201",
     "name": "KantinFlow SIM API v1 (FR-001 s.d. FR-007)",
-    "description": "Koleksi Postman lengkap untuk menguji seluruh endpoint REST API KantinFlow SIM (/api/v1): Autentikasi JWT, Manajemen Akun Petugas, Manajemen Barang & Batch, Dashboard H-3, Penerimaan Stok Idempoten, Pemakaian FEFO Atomik, Pembuangan Stok, Riwayat Transaksi, dan Laporan Biaya Admin.",
+    "description": "Koleksi Postman lengkap untuk menguji seluruh endpoint REST API KantinFlow SIM (/api/v1): Autentikasi JWT & Pencabutan Token (Logout), Manajemen Akun Petugas, Manajemen Barang & Batch, Dashboard H-3, Penerimaan Stok Idempoten, Pemakaian FEFO Atomik, Pembuangan Stok, Riwayat Transaksi, dan Laporan Biaya Admin.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -248,6 +248,62 @@
               "raw": "{{baseUrl}}/api/v1/users/{{userId}}",
               "host": ["{{baseUrl}}"],
               "path": ["api", "v1", "users", "{{userId}}"]
+            }
+          }
+        },
+        {
+          "name": "Logout Admin (MANUAL — Cabut {{adminToken}}, Jalankan Terakhir)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 204 Revoked', function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "logout"]
+            }
+          }
+        },
+        {
+          "name": "Token Dicabut Ditolak 401 (Setelah Logout Di Atas)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401 UNAUTHENTICATED', function () { pm.response.to.have.status(401); });",
+                  "const json = pm.response.json();",
+                  "pm.test('Kode UNAUTHENTICATED', function () { pm.expect(json.error.code).to.eql('UNAUTHENTICATED'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/items?page=1&limit=1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "items"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "1" }
+              ]
             }
           }
         }

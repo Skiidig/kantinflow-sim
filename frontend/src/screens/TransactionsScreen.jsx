@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, NetworkError, getItems, getTransactions } from '../api.js';
 import {
   formatDateId,
@@ -7,16 +7,25 @@ import {
   getRoleLabel,
   validateDateRange,
 } from '../format.js';
-import {
-  buildTransactionsCsv,
-  buildTransactionsPdf,
-  buildTransactionExportFilename,
-  getTypeLabel,
-} from '../export/transactionExport.js';
 import { downloadBlob } from '../export/csv.js';
 import Icon from '../components/Icon.jsx';
 
 const EXPORT_ROW_LIMIT = 50000;
+
+// Label jenis khusus konteks ekspor; modul ekspor (jsPDF) dimuat malas
+// saat tombol ekspor diklik agar tidak membebani bundle awal.
+function exportTypeLabel(type) {
+  switch (type) {
+    case 'RECEIPT':
+      return 'Masuk';
+    case 'USAGE':
+      return 'Keluar (FEFO)';
+    case 'DISPOSAL':
+      return 'Pembuangan';
+    default:
+      return type || '—';
+  }
+}
 
 function getTypeMeta(type) {
   switch (type) {
@@ -47,6 +56,7 @@ export default function TransactionsScreen({ session, onToast }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [exporting, setExporting] = useState('');
+  const txRequestRef = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -61,6 +71,8 @@ export default function TransactionsScreen({ session, onToast }) {
   const dateRangeError = validateDateRange(from, to);
 
   const loadTransactions = useCallback(async () => {
+    const requestId = txRequestRef.current + 1;
+    txRequestRef.current = requestId;
     if (dateRangeError) {
       setError(dateRangeError);
       setLoading(false);
@@ -77,9 +89,11 @@ export default function TransactionsScreen({ session, onToast }) {
         page,
         limit,
       });
+      if (requestId !== txRequestRef.current) return;
       setTransactions(response.data ?? []);
       setMeta(response.meta ?? { page, limit, total: 0, totalPages: 0 });
     } catch (err) {
+      if (requestId !== txRequestRef.current) return;
       if (err instanceof ApiError && err.status === 401) return;
       if (err instanceof ApiError && err.status === 400 && err.fields) {
         setError(Object.values(err.fields)[0]);
@@ -91,7 +105,7 @@ export default function TransactionsScreen({ session, onToast }) {
         );
       }
     } finally {
-      setLoading(false);
+      if (requestId === txRequestRef.current) setLoading(false);
     }
   }, [itemId, type, from, to, page, limit, dateRangeError]);
 
@@ -113,7 +127,7 @@ export default function TransactionsScreen({ session, onToast }) {
     from,
     to,
     itemLabel: selectedItem ? `${selectedItem.code} — ${selectedItem.name}` : '',
-    typeLabel: type ? getTypeLabel(type) : '',
+    typeLabel: type ? exportTypeLabel(type) : '',
     actorName: session?.user?.name ?? session?.user?.email ?? '',
     includeCost: isAdmin,
   };
@@ -147,6 +161,8 @@ export default function TransactionsScreen({ session, onToast }) {
     if (loading || exporting) return;
     setExporting(kind);
     try {
+      const { buildTransactionsCsv, buildTransactionsPdf, buildTransactionExportFilename } =
+        await import('../export/transactionExport.js');
       const all = await fetchAllTransactions();
       const ctx = { ...exportContext, generatedAt: new Date() };
       const filename = buildTransactionExportFilename(ctx, kind);

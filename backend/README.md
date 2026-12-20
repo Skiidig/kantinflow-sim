@@ -77,7 +77,7 @@ npm.cmd run db:stop
 
 ```powershell
 npm.cmd run db:start
-npm.cmd test          # 54/54 unit & Supertest integration tests on isolated DBs (2026-12-08/09 candidate run)
+npm.cmd test          # 52 lulus + 2 skipped / 54 unit & Supertest integration tests on isolated DBs (2026-12-20 run; standalone-fixture checks skipped in this environment)
 npm.cmd run benchmark # 100 req/endpoint (concurrency 10) on 100 items & 300 batches (target < 500 ms)
 npm.cmd run db:stop
 ```

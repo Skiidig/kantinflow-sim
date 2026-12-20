@@ -123,7 +123,16 @@ export async function recordDisposal({ client, db, actorId, key, body, today = t
             physicalStock: { $sum: '$remainingQuantity' },
             usableStock: {
               $sum: {
-                $cond: [{ $gte: ['$expiresOn', today] }, '$remainingQuantity', ZERO_DECIMAL],
+                $cond: [
+                  {
+                    $and: [
+                      { $gte: ['$expiresOn', today] },
+                      { $lte: ['$receivedOn', today] },
+                    ],
+                  },
+                  '$remainingQuantity',
+                  ZERO_DECIMAL,
+                ],
               },
             },
           },

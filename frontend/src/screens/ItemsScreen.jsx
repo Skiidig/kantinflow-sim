@@ -74,6 +74,8 @@ export default function ItemsScreen({
   const [batchError, setBatchError] = useState('');
   const formRef = useRef(null);
   const focusRequestedRef = useRef(false);
+  const itemsRequestRef = useRef(0);
+  const batchesRequestRef = useRef(0);
   useFocusFirstInvalid(fieldErrors, formRef, focusRequestedRef);
 
   useEffect(() => {
@@ -92,6 +94,8 @@ export default function ItemsScreen({
   }, [initialBatchItemId, onClearInitialBatchItem]);
 
   const loadItems = useCallback(async () => {
+    const requestId = itemsRequestRef.current + 1;
+    itemsRequestRef.current = requestId;
     setLoading(true);
     setError('');
     const [sortBy, sortOrder] = sortOption.split(':');
@@ -105,9 +109,11 @@ export default function ItemsScreen({
         page,
         limit,
       });
+      if (requestId !== itemsRequestRef.current) return;
       setItems(response.data ?? []);
       setMeta(response.meta ?? { page, limit, total: 0, totalPages: 0 });
     } catch (err) {
+      if (requestId !== itemsRequestRef.current) return;
       if (err instanceof ApiError && err.status === 401) return;
       setError(
         err instanceof NetworkError
@@ -115,7 +121,7 @@ export default function ItemsScreen({
           : 'Gagal memuat daftar barang.',
       );
     } finally {
-      setLoading(false);
+      if (requestId === itemsRequestRef.current) setLoading(false);
     }
   }, [debouncedQuery, statusFilter, lowStockFilter, sortOption, page, limit]);
 
@@ -125,12 +131,16 @@ export default function ItemsScreen({
 
   const loadBatches = useCallback(async (id, remainingOnly) => {
     if (!id) return;
+    const requestId = batchesRequestRef.current + 1;
+    batchesRequestRef.current = requestId;
     setBatchLoading(true);
     setBatchError('');
     try {
       const result = await getItemBatches(id, { onlyRemaining: remainingOnly ? 'true' : 'false' });
+      if (requestId !== batchesRequestRef.current) return;
       setBatchData(result);
     } catch (err) {
+      if (requestId !== batchesRequestRef.current) return;
       if (err instanceof ApiError && err.status === 401) return;
       setBatchError(
         err instanceof NetworkError
@@ -138,7 +148,7 @@ export default function ItemsScreen({
           : 'Gagal memuat daftar batch barang ini.',
       );
     } finally {
-      setBatchLoading(false);
+      if (requestId === batchesRequestRef.current) setBatchLoading(false);
     }
   }, []);
 
@@ -711,6 +721,7 @@ export default function ItemsScreen({
                       <option value={1}>1 - satu angka desimal (0,5)</option>
                       <option value={2}>2 - dua angka desimal (0,25 kg)</option>
                       <option value={3}>3 - tiga angka desimal (0,125 kg)</option>
+                      <option value={4}>4 - empat angka desimal (0,0625 kg)</option>
                     </select>
                     {fieldErrors.quantityScale && <p className="field-error" id="item-scale-error">{fieldErrors.quantityScale}</p>}
                   </div>

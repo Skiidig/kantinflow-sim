@@ -1,12 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, NetworkError, getDisposalReport, getItems } from '../api.js';
 import { formatDateId, formatDateTimeId, formatRupiah, validateDateRange } from '../format.js';
-import {
-  buildDisposalReportCsv,
-  buildDisposalReportPdf,
-  buildExportFilename,
-  downloadBlob,
-} from '../export/disposalReportExport.js';
+import { downloadBlob } from '../export/csv.js';
 import Icon from '../components/Icon.jsx';
 
 export default function DisposalReportScreen({ session, onToast }) {
@@ -79,10 +74,13 @@ export default function DisposalReportScreen({ session, onToast }) {
     actorName: session?.user?.name ?? session?.user?.email ?? '',
   };
 
-  function runExport(kind) {
+  async function runExport(kind) {
     if (!report || loading) return;
     const ctx = { ...exportContext, generatedAt: new Date() };
     try {
+      // Modul ekspor (jsPDF) dimuat malas agar tidak membebani bundle awal.
+      const { buildDisposalReportCsv, buildDisposalReportPdf, buildExportFilename } =
+        await import('../export/disposalReportExport.js');
       const filename = buildExportFilename(ctx, kind);
       if (kind === 'csv') {
         const csv = buildDisposalReportCsv(report, ctx);

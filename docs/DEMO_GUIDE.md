@@ -109,19 +109,19 @@ Open **`http://localhost:5173`** in your browser.
 ### Automated Test Suites & API Benchmark
 
 ```powershell
-# Backend (54/54 unit & Supertest integration tests; benchmark not re-run in this checkpoint)
+# Backend (52 pass + 2 skipped of 54 unit & Supertest integration tests; benchmark not re-run in this checkpoint)
 npm.cmd run db:start
 npm.cmd run test:backend
 npm.cmd run db:stop
 
-# Frontend (24/24 unit tests + production build; 36 modules)
+# Frontend (49/49 unit tests + production build; 243 modules transformed)
 npm.cmd run test:frontend
 npm.cmd run build:frontend
 ```
 
 ### Postman Collection (`docs/kantinflow.postman_collection.json`)
 
-1. Import `docs/kantinflow.postman_collection.json` (19 requests across 4 folders) into Postman.
+1. Import `docs/kantinflow.postman_collection.json` (21 requests across 4 folders) into Postman. Run the two `MANUAL` logout/revoked-token requests only last: logout revokes `{{adminToken}}`, so run them after all other requests (then log in again for the next run).
 2. In the collection **Variables** tab, confirm `baseUrl` is `http://localhost:3000`. Set **`adminPassword`** and **`petugasPassword`** separately from the corresponding `DEMO_ADMIN_PASSWORD` / `DEMO_PETUGAS_PASSWORD` values in `backend/.env`; do not paste real credentials into shared files.
 3. A collection pre-request script sets `today`, `plus2`, `plus5`, and `plus10` in WITA, so receipt fixtures remain relative to the current operational date.
 4. Run **Login Admin** first — its test script stores the returned JWT in `{{token}}` and `{{adminToken}}` for subsequent requests. Receipt requests omit client `batchCode`; the response returns the authoritative server code.

@@ -139,6 +139,8 @@ export function getBatchStatusMeta(status) {
       return { label: 'Kedaluwarsa', tone: 'danger' };
     case 'HABIS':
       return { label: 'Habis', tone: 'muted' };
+    case 'BELUM_LAYAK':
+      return { label: 'Belum layak', tone: 'muted' };
     default:
       return { label: status || '—', tone: 'muted' };
   }

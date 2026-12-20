@@ -475,6 +475,10 @@ export async function listItemBatches(db, id, { role, onlyRemaining = false, tod
     let status = 'LAYAK';
     if (!isPositiveDecimal(remaining)) {
       status = 'HABIS';
+    } else if (batch.receivedOn > today) {
+      // Batch tercatat untuk tanggal mendatang belum layak dipakai (sama
+      // seperti predikat FEFO), sekalipun belum kedaluwarsa.
+      status = 'BELUM_LAYAK';
     } else if (batch.expiresOn < today) {
       status = 'KEDALUWARSA';
     } else if (batch.expiresOn <= nearExpiryLimit) {

@@ -102,6 +102,7 @@ export async function getDashboardData(db, { role, days = 3, today = toLocalDate
         $match: {
           remainingQuantity: { $gt: ZERO_DECIMAL },
           expiresOn: { $gte: today, $lte: nearExpiryLimit },
+          receivedOn: { $lte: today },
         },
       },
       { $sort: { expiresOn: 1, receivedOn: 1, _id: 1 } },

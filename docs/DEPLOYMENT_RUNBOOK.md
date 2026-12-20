@@ -17,7 +17,7 @@
    npm.cmd --prefix frontend test
    npm.cmd --prefix frontend run build -- --outDir <external-temp-dir> --emptyOutDir
    ```
-   Current verified result: backend **54/54**, frontend **24/24**, production build **PASS** (36 modules). Manual browser probes are not a substitute for an automated E2E suite.
+   Current verified result (2026-12-20, commit `d01c6db` plus scoped local fixes, pending push): backend **52 pass + 2 skipped** of 54, frontend **49/49**, production build **PASS** (243 modules transformed; jsPDF export chunks lazy-loaded). Manual browser probes are not a substitute for an automated E2E suite.
 3. Confirm MongoDB target with a **read-only** `hello` command: `setName` is present and `isWritablePrimary` is true. Standalone MongoDB must fail closed (`503 TRANSACTIONS_UNAVAILABLE`), not return a false-green health response.
 4. Confirm the deployment database user can `createIndex` and `listIndexes` on `batches` and the auth collections, and that the TTL monitor is enabled. Do not use a production URI from a local `.env`.
 5. Back up `batches`, `items`, and `stockTransactions` using the owner's approved backup procedure. Record backup identifier and operator.
@@ -76,4 +76,4 @@ Required: one index named `batchCode_1`, key `{ batchCode: 1 }`, `unique: true`,
 - Local-only logout on `401`/`404`/`503`/timeout/network can leave the token valid until natural expiry; the UI discloses this.
 - Legacy no-`jti` tokens cannot be per-session revoked.
 - No automated E2E, axe, or Lighthouse suite; browser checks are manual probes.
-- PDF/CSV export and expanded cost reports are absent/teammate-owned and not part of this candidate.
+- CSV/PDF export is included (commit `d01c6db`, lazy-loaded chunks; transaction export capped at 50,000 rows per run). Expanded cost reporting beyond the disposal report is not implemented. Item pickers load the first 100 active items by name (larger catalogs need server-side search in those pickers).
