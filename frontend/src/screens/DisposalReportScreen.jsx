@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, NetworkError, getDisposalReport, getItems } from '../api.js';
 import { formatDateId, formatDateTimeId, formatRupiah, validateDateRange } from '../format.js';
+import {
+  buildDisposalReportCsv,
+  buildDisposalReportPdf,
+  buildExportFilename,
+  downloadBlob,
+} from '../export/disposalReportExport.js';
 import Icon from '../components/Icon.jsx';
 
-export default function DisposalReportScreen() {
+export default function DisposalReportScreen({ session, onToast }) {
   const [items, setItems] = useState([]);
   const [itemId, setItemId] = useState('');
   const [from, setFrom] = useState('');
@@ -64,6 +70,44 @@ export default function DisposalReportScreen() {
     setTo('');
   }
 
+  // Konteks ekspor: mengikuti filter yang sedang aktif di layar.
+  const selectedItem = items.find((item) => item.id === itemId) ?? null;
+  const exportContext = {
+    from,
+    to,
+    itemLabel: selectedItem ? `${selectedItem.code} — ${selectedItem.name}` : '',
+    actorName: session?.user?.name ?? session?.user?.email ?? '',
+  };
+
+  function runExport(kind) {
+    if (!report || loading) return;
+    const ctx = { ...exportContext, generatedAt: new Date() };
+    try {
+      const filename = buildExportFilename(ctx, kind);
+      if (kind === 'csv') {
+        const csv = buildDisposalReportCsv(report, ctx);
+        downloadBlob(
+          filename,
+          new Blob([csv], { type: 'text/csv;charset=utf-8' }),
+        );
+      } else {
+        const doc = buildDisposalReportPdf(report, ctx);
+        doc.save(filename);
+      }
+      onToast?.({
+        type: 'success',
+        title: `File ${kind.toUpperCase()} dibuat`,
+        message: `${filename} mengikuti filter yang sedang aktif.`,
+      });
+    } catch {
+      onToast?.({
+        type: 'error',
+        title: `Gagal membuat file ${kind.toUpperCase()}`,
+        message: 'Coba muat ulang laporan lalu ekspor kembali.',
+      });
+    }
+  }
+
   const summary = report?.summary;
   const byItem = report?.byItem ?? [];
   const byReason = report?.byReason ?? [];
@@ -82,6 +126,24 @@ export default function DisposalReportScreen() {
           <button type="button" className="btn-secondary" onClick={loadReport} disabled={loading}>
             <Icon name="refresh" size={15} />
             {loading ? 'Memuat…' : 'Muat ulang'}
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => runExport('csv')}
+            disabled={loading || !report}
+          >
+            <Icon name="download" size={15} />
+            Ekspor CSV
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => runExport('pdf')}
+            disabled={loading || !report}
+          >
+            <Icon name="download" size={15} />
+            Ekspor PDF
           </button>
         </div>
       </div>

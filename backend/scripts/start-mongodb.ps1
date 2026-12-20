@@ -44,20 +44,35 @@ New-Item -ItemType Directory -Force -Path (Split-Path -Parent $logFile) | Out-Nu
 
 $alreadyRunning = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
 if (-not $alreadyRunning) {
-  $arguments = @(
-    '--dbpath', $dataDir,
-    '--port', "$Port",
-    '--bind_ip', '127.0.0.1',
-    '--replSet', $ReplicaSet,
-    '--logpath', $logFile,
-    '--logappend'
-  )
-  $process = Start-Process -FilePath $mongod.FullName -ArgumentList $arguments -WindowStyle Hidden -PassThru
+  $stdoutLog = Join-Path $backend '.data\mongod.stdout.log'
+  $stderrLog = Join-Path $backend '.data\mongod.stderr.log'
+  Remove-Item $stdoutLog, $stderrLog -ErrorAction SilentlyContinue
+
+  # Start-Process -ArgumentList (PowerShell 5.1) membingkai ulang elemen array yang
+  # mengandung spasi/kutip, sehingga path di mesin ini (\"Semester 3\", \"Pekerjaan
+  # Kelompok\") salah parse: tanpa kutipan mongod mati dengan \"too many positional
+  # options\"; dengan kutipan array, logpath jadi dianggap path relatif.
+  # Solusinya: susun SATU string argumen utuh dan teruskan verbatim.
+  $argumentList = "--dbpath `"$dataDir`" --port $Port --bind_ip 127.0.0.1 --replSet $ReplicaSet --logpath `"$logFile`" --logappend"
+  $process = Start-Process -FilePath $mongod.FullName -ArgumentList $argumentList -WindowStyle Hidden `
+    -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog -PassThru
   $process.Id | Set-Content -Path $pidFile
+
+  function Get-MongodErrorDetail {
+    $detail = ''
+    try {
+      if (Test-Path $stderrLog) {
+        $tail = (Get-Content $stderrLog -Tail 15 -ErrorAction SilentlyContinue) -join "`n"
+        if ($tail) { $detail = "`n--- stderr mongod ($stderrLog) ---`n$tail" }
+      }
+    } catch { }
+    return $detail
+  }
 
   $deadline = (Get-Date).AddSeconds(30)
   $ready = $false
   do {
+    if ($process.HasExited) { break }
     $tcp = [System.Net.Sockets.TcpClient]::new()
     try {
       $tcp.Connect('127.0.0.1', $Port)
@@ -68,7 +83,13 @@ if (-not $alreadyRunning) {
       $tcp.Dispose()
     }
   } until ($ready -or (Get-Date) -gt $deadline)
-  if (-not $ready) { throw "MongoDB tidak siap di port $Port. Lihat $logFile." }
+  if (-not $ready) {
+    if ($process.HasExited) {
+      $process.WaitForExit()
+      throw "mongod berhenti lebih dulu (kode keluar $($process.ExitCode)) sebelum siap di port $Port.$(Get-MongodErrorDetail)`nLihat juga $logFile."
+    }
+    throw "MongoDB tidak siap di port $Port dalam 30 detik.$(Get-MongodErrorDetail)`nLihat $logFile."
+  }
   Write-Host "mongod berjalan (PID $($process.Id)) di 127.0.0.1:$Port."
 } else {
   Write-Host "Port $Port sudah memiliki proses yang mendengarkan; memakai MongoDB yang ada."

@@ -10,6 +10,8 @@
     "test": "node --test"
   },
   "dependencies": {
+    "jspdf": "^3.0.4",
+    "jspdf-autotable": "^5.0.9",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

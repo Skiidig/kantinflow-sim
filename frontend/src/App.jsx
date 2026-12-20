@@ -269,13 +269,13 @@ export default function App() {
         screen = <DisposalScreen session={session} onToast={pushToast} />;
         break;
       case '/transactions':
-        screen = <TransactionsScreen session={session} />;
+        screen = <TransactionsScreen session={session} onToast={pushToast} />;
         break;
       case '/users':
         screen = <UsersScreen session={session} onToast={pushToast} />;
         break;
       case '/reports/disposals':
-        screen = <DisposalReportScreen />;
+        screen = <DisposalReportScreen session={session} onToast={pushToast} />;
         break;
       default:
         screen = (
